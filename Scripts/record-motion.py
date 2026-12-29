@@ -96,10 +96,36 @@ def recording(device, folder):
     print(f"Review {movie}")
 
 
+def capture_frame(device, pid, image, checker):
+    # Even after simctl launch succeeds a cold simulator can show just the
+    # status bar and a spinner. Keep the original, unmodified system PNG.
+    deadline = time.monotonic() + 150
+    while True:
+        os.kill(pid, 0)  # Probe existence without sending a signal.
+        image.unlink(missing_ok=True)
+        subprocess.run(SIM + ["io", device, "screenshot", str(image)], check=True, timeout=210)
+        os.kill(pid, 0)
+        with image.open("rb") as stream:
+            if stream.read(8) != b"\x89PNG\r\n\x1a\n":
+                raise RuntimeError(f"Invalid simulator PNG for {image.name}")
+        result = subprocess.run([str(checker), str(image)], timeout=30)
+        if result.returncode == 0:
+            return
+        if result.returncode != 1:
+            raise RuntimeError(f"Could not read the simulator screenshot {image.name}")
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"Still waiting for page content in {image.name}")
+        print(f"Loading {image.name}, retrying after 10 seconds", flush=True)
+        time.sleep(10)
+
+
 def capture_launches(build, device, folder):
     # A separate launch check makes it possible to distinguish a crash at
     # startup from an XCTest runner or accessibility query that timed out.
     app = ROOT / "build/DerivedData/Build/Products/Debug-iphonesimulator/PikPak.app"
+    checker = folder / "check-launch-frame"
+    subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "Scripts/check-launch-frame.swift",
+                    "-o", str(checker)], check=True)
     subprocess.run(build + ["build"], check=True)
     bundle = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
     subprocess.run(SIM + ["bootstatus", device, "-b"], check=True, timeout=900)
@@ -114,13 +140,9 @@ def capture_launches(build, device, folder):
         print(f"Simulator launched {location}, process {pid}", flush=True)
         # On a cold GitHub-hosted simulator both SpringBoard and the first
         # frame can be slow even after the launch request has returned.
-        time.sleep(30 if n == 1 else 10)
-        os.kill(pid, 0)  # Probe existence without sending a signal.
+        time.sleep(35 if n == 1 else 25)
         image = folder / f"{n:02d}-{location}.png"
-        subprocess.run(SIM + ["io", device, "screenshot", str(image)], check=True, timeout=210)
-        os.kill(pid, 0)
-        if image.stat().st_size < 4096 or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
-            raise RuntimeError(f"Missing or invalid screenshot for {location}")
+        capture_frame(device, pid, image, checker)
         print(f"Captured {image.name}", flush=True)
 
 
