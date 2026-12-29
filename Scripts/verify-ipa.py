@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Inspect a PikPak unsigned device build without extracting or running it."""
 import argparse
+import copy
+import hashlib
 import plistlib
 import stat
 import struct
 import sys
+import tempfile
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
@@ -44,7 +47,7 @@ def device_executable(archive, name):
     require(offset == size and platform == 2, f"{name} was not built for iOS devices")
 
 
-def verify(path):
+def verify(path, app_only=False):
     with ZipFile(path) as archive:
         files = archive.namelist()
         require(len(files) == len(set(files)), "duplicate ZIP entry")
@@ -59,12 +62,15 @@ def verify(path):
                     f"signing data present: {name}")
         require(archive.testzip() is None, "corrupt ZIP content")
         extensions = {part for name in files for part in name.split("/") if part.endswith(".appex")}
-        require(extensions == {name + ".appex" for name in PLUGINS}, "unexpected or missing extensions")
+        expected = {} if app_only else PLUGINS
+        require(extensions == {name + ".appex" for name in expected}, "unexpected or missing extensions")
+        if app_only:
+            require(not any(name.startswith(APP + "/PlugIns/") for name in files), "unexpected PlugIns directory")
         info = plistlib.loads(archive.read(APP + "/Info.plist"))
         identifier = info["CFBundleIdentifier"]
         require(identifier and "$" not in identifier and info["CFBundlePackageType"] == "APPL",
                 "invalid application identifier or bundle type")
-        for product in ["PikPak", *PLUGINS]:
+        for product in ["PikPak", *expected]:
             bundle = APP
             if product in PLUGINS:
                 suffix, point = PLUGINS[product]
@@ -86,13 +92,44 @@ def verify(path):
             require(any(name in files and archive.getinfo(name).file_size == size for name in paths),
                     f"missing or invalid {filename}")
         print(f"Verified {identifier} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']})"
-              " for iOS arm64, unsigned app and three extensions.")
+              f" for iOS arm64, unsigned app with {len(expected)} extensions.")
+
+
+def export_app_only(source, destination):
+    """Remove just the embedded extension bundles from a verified unsigned build."""
+    require(destination.suffix == ".ipa" and source.resolve() != destination.resolve(),
+            "choose a separate .ipa file for the app-only build")
+    with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
+        output = Path(folder) / destination.name
+        with ZipFile(source) as full:
+            keep = [item for item in full.infolist() if not item.filename.startswith(APP + "/PlugIns/")]
+            with ZipFile(output, "w") as app:
+                for item in keep:
+                    app.writestr(copy.copy(item), full.read(item))
+            verify(output, app_only=True)
+            with ZipFile(output) as app:
+                require(app.namelist() == [item.filename for item in keep], "unexpected files")
+                for item in keep:
+                    require(app.read(item.filename) == full.read(item), f"changed file: {item.filename}")
+                    require(app.getinfo(item.filename).external_attr == item.external_attr,
+                            f"changed permissions: {item.filename}")
+        checksum = output.with_suffix(".ipa.sha256")
+        checksum.write_text(hashlib.sha256(output.read_bytes()).hexdigest() + "  " + destination.name + "\n")
+        output.replace(destination)
+        checksum.replace(destination.with_suffix(".ipa.sha256"))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ipa", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--app-only", action="store_true", help="Expect the build without embedded extensions")
+    mode.add_argument("--export-app-only", type=Path, metavar="OUTPUT.ipa",
+                      help="Also save an app-only IPA and checksum from a verified full IPA")
     try:
-        verify(parser.parse_args().ipa)
+        args = parser.parse_args()
+        verify(args.ipa, args.app_only)
+        if args.export_app_only:
+            export_app_only(args.ipa, args.export_app_only)
     except (OSError, ValueError, BadZipFile, KeyError, struct.error, plistlib.InvalidFileException) as error:
         sys.exit(f"Invalid unsigned IPA: {error}")

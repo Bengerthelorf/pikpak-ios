@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 if [[ "${1:-}" = --help ]]; then
     echo "Usage: bash Scripts/build-ipa.sh"
     echo "Requires Xcode 26 or later and the Metal toolchain."
-    echo "Produces build/Unsigned/PikPak-unsigned.ipa and its SHA-256 file."
+    echo "Produces both full and app-only IPAs and SHA-256 files in build/Unsigned/."
     exit 0
 fi
 if [[ $# -ne 0 ]]; then echo "Unknown option. Try --help." >&2; exit 2; fi
@@ -43,13 +43,14 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir "$stage/Payload"
 ditto --norsrc --noextattr "$derived/Build/Products/Release-iphoneos/PikPak.app" "$stage/Payload/PikPak.app"
 name="PikPak-unsigned.ipa"
+standalone="PikPak-app-only-unsigned.ipa"
 ditto -c -k --norsrc --noextattr --keepParent "$stage/Payload" "$stage/$name"
-python3 Scripts/verify-ipa.py "$stage/$name"
+python3 Scripts/verify-ipa.py "$stage/$name" --export-app-only "$stage/$standalone"
 (
     cd "$stage"
     shasum -a 256 "$name" > "$name.sha256"
-    shasum -a 256 -c "$name.sha256"
+    shasum -a 256 -c "$name.sha256" "$standalone.sha256"
 )
-mv "$stage/$name" "$stage/$name.sha256" "$out/"
-echo "Unsigned device build: $out/$name"
-cat "$out/$name.sha256"
+mv "$stage/$name" "$stage/$name.sha256" "$stage/$standalone" "$stage/$standalone.sha256" "$out/"
+echo "Unsigned device builds: $out"
+cat "$out/$name.sha256" "$out/$standalone.sha256"
