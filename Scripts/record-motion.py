@@ -17,7 +17,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = ("testTabSelectionAndSeasonSurviveRoundTrip", "testPrimaryPlayFollowsTheSelectedSeason")
-LOCATIONS = ("drive", "library", "firstSeason", "secondSeason", "transfers", "offline", "settings")
+LOCATIONS = ("library", "firstSeason", "secondSeason", "drive", "transfers", "offline", "settings")
 SIM = ["xcrun", "simctl"]
 
 
@@ -102,22 +102,26 @@ def capture_launches(build, device, folder):
     app = ROOT / "build/DerivedData/Build/Products/Debug-iphonesimulator/PikPak.app"
     subprocess.run(build + ["build"], check=True)
     bundle = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
-    subprocess.run(SIM + ["bootstatus", device, "-b"], check=True, timeout=600)
-    subprocess.run(SIM + ["install", device, str(app)], check=True, timeout=180)
+    subprocess.run(SIM + ["bootstatus", device, "-b"], check=True, timeout=900)
+    subprocess.run(SIM + ["install", device, str(app)], check=True, timeout=300)
     for n, location in enumerate(LOCATIONS, 1):
         print("Starting", location, flush=True)
         proc = subprocess.run(SIM + ["launch", "--terminate-running-process", device, bundle,
                                      "-sample-workspace", "-sample-start=" + location,
                                      "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"],
-                              check=True, text=True, stdout=subprocess.PIPE, timeout=90)
+                              check=True, text=True, stdout=subprocess.PIPE, timeout=210)
         pid = int(proc.stdout.strip().rsplit(":", 1)[-1])
-        time.sleep(10 if n == 1 else 6)
+        print(f"Simulator launched {location}, process {pid}", flush=True)
+        # On a cold GitHub-hosted simulator both SpringBoard and the first
+        # frame can be slow even after the launch request has returned.
+        time.sleep(30 if n == 1 else 10)
         os.kill(pid, 0)  # Probe existence without sending a signal.
         image = folder / f"{n:02d}-{location}.png"
-        subprocess.run(SIM + ["io", device, "screenshot", str(image)], check=True, timeout=30)
+        subprocess.run(SIM + ["io", device, "screenshot", str(image)], check=True, timeout=210)
         os.kill(pid, 0)
         if image.stat().st_size < 4096 or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
             raise RuntimeError(f"Missing or invalid screenshot for {location}")
+        print(f"Captured {image.name}", flush=True)
 
 
 def record(family, launch=False):
