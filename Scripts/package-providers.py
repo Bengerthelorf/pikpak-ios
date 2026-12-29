@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import sys
 import urllib.parse
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 TMDB = "Payload/PikPak.app/TMDB.token"
 DANDAN = "Payload/PikPak.app/DandanPlay.json"
@@ -58,10 +58,17 @@ def package(path, token):
         names = archive.namelist()
         if set(entries).intersection(names) or "Payload/PikPak.app/PikPak" not in names:
             sys.exit("Expected a fresh unsigned PikPak archive without embedded credentials.")
+        # Match the app's resource permissions even if the installer owns
+        # the bundle and the sandbox runs under a different user.
+        timestamp = archive.getinfo("Payload/PikPak.app/Info.plist").date_time
         for name, data in entries.items():
-            archive.writestr(name, data, compress_type=ZIP_DEFLATED)
+            resource = ZipInfo(name, timestamp)
+            resource.create_system = 3
+            resource.external_attr = 0o100644 << 16
+            archive.writestr(resource, data, compress_type=ZIP_DEFLATED)
     with ZipFile(path) as archive:
-        if not all(archive.read(name) == data for name, data in entries.items()):
+        if not all(archive.read(name) == data and archive.getinfo(name).external_attr >> 16 == 0o100644
+                   for name, data in entries.items()):
             sys.exit("Could not verify the packaged credentials.")
     print("Verified both packaged provider credentials against the repository secrets.")
 
