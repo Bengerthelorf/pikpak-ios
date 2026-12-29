@@ -71,8 +71,9 @@ final class FilesContext: @unchecked Sendable {
         switch error as? PikError {
         case .signedOut, .ownerChanged, .verify, .denied, .service(401, _), .service(403, _):
             return NSFileProviderError(.notAuthenticated)
-        case .stale: return NSFileProviderError(.versionNoLongerAvailable)
-        case .service(404, _), .oversized, .invalidInput: return NSFileProviderError(.noSuchItem)
+        // This read-only catalog cannot vend old content. On iOS the requested
+        // snapshot is no longer an available item in the domain.
+        case .stale, .service(404, _), .oversized, .invalidInput: return NSFileProviderError(.noSuchItem)
         default: return NSFileProviderError(.serverUnreachable)
         }
     }
