@@ -21,6 +21,8 @@ bash Scripts/build-ipa.sh
 
 也可以在 GitHub 仓库的 **Actions → Unsigned iOS IPA → Run workflow** 选择分支并手动运行。工作流使用 GitHub 的 macOS 构建机，仅在校验通过后上传 `PikPak-unsigned` 构建产物，保留七天。下载并解压外层 ZIP 即可得到 IPA 和校验文件。私有仓库可能消耗 Actions 额度。推送代码不会自动触发这项工作流。
 
+默认选择 `macos-26-intel`。遇到 GitHub 长时间无法分配构建机，可手动切换到 `macos-26`。两种构建机都编译 arm64 真机程序。首次成功打包的记录见 [GitHub Actions](https://github.com/Bengerthelorf/pikpak-ios/actions/runs/52524564559)。
+
 本机构建的输出在 `build/Unsigned/`。在输出目录或下载解压后的目录内执行 `shasum -a 256 -c PikPak-unsigned.ipa.sha256` 检查文件完整性。用 `python3 Scripts/verify-ipa.py /path/to/PikPak-unsigned.ipa` 可在工程根目录重新检查真机架构、三个扩展、签名状态和必要资源。
 
 这是面向 iPhone 和 iPad 的 Release 包。普通设备安装前须给主应用和内嵌扩展分别签名，使用相匹配的标识符和描述文件。共享容器、钥匙串和“文件”访问的授权见下方说明。需要完整扩展能力时，建议先在 Xcode 配置自己的团队和权限再构建。云端示例、模拟器和源码 ZIP 均不能直接生成可安装的真机程序。
