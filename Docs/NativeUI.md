@@ -56,6 +56,8 @@ Codex Cloud 用主应用同一份 Swift 文件生成 WebAssembly 预览。它实
 
 ## 录制系统动画
 
+GitHub 的 **Actions → Native iOS preview → Run workflow** 可以直接在 Apple 模拟器运行示例。选择 `visual` 获取原生测试的截图附件，或选 `motion` 录制切换标签和选季的过程。设备可选 iPhone 或 iPad。仅手动触发，不使用登录凭据。公开仓库的测试附件可被他人下载，请保持示例工作区与个人资料隔离。
+
 [录屏脚本](../Scripts/record-motion.py)使用 Xcode 的 `simctl io recordVideo`，录制 iOS 模拟器中运行的应用。需要装有完整 Xcode 的 Mac、相应的模拟器运行时和 Python 3。要检查 Liquid Glass，SDK 和模拟器系统都要至少为 26。请在项目根目录运行。
 
 ```sh
