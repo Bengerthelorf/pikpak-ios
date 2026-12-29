@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <path transform="translate(512 512) scale(13.44) translate(-54 -54)"
+        fill="none" stroke="white" stroke-width="2.45" stroke-linecap="round" stroke-linejoin="round"
+        d="M32.5,48.5V41.5Q32.5,38.5 35.7,38.5H43.6Q45.3,38.5 46.7,40L49.5,43H68.2Q71.7,43 71.7,46.5V47 M32.5,48.5L71.8,47Q75.5,46.9 75.5,50.6V65Q75.5,69.2 71.3,69.2H36.7Q32.5,69.2 32.5,65Z"/>
+</svg>

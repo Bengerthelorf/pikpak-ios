@@ -1,0 +1,3 @@
+"NSFaceIDUsageDescription" = "驗證身份後開啟你的雲端硬碟和媒體庫。";
+"NSPhotoLibraryAddUsageDescription" = "將你選擇的照片或影片儲存到系統照片圖庫。";
+"NSPhotoLibraryUsageDescription" = "選擇你要定時備份的相簿，並讀取其中的原始照片和影片以上傳到指定雲端硬碟目錄。";

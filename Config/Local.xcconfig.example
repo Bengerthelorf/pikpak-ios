@@ -1,0 +1,9 @@
+// Copy to Local.xcconfig for device signing. Change this to a unique reverse-DNS identifier.
+// DEVELOPMENT_TEAM = YOUR_TEAM
+// BASE_BUNDLE_ID = com.example.pikpak
+// Use the same App Group in the app, share extension and WidgetKit targets.
+// APP_ENTITLEMENTS = Config/Groups.entitlements
+// To add the optional Files provider, also register the separate group.$(BASE_BUNDLE_ID).files
+// group and enable Keychain Sharing on the app and PikPakFiles targets only.
+// MAIN_ENTITLEMENTS = Config/Full.entitlements
+// PROVIDER_ENTITLEMENTS = Config/Provider.entitlements

@@ -1,0 +1,12 @@
+"先保存在本机。请在 7 天内打开 PikPak，选择账号与保存位置。确认前不会上传。" = "Items are saved locally first. Open PikPak within 7 days to select an account and destination. Nothing uploads until you confirm.";
+"共享容器不可用。请检查主应用和扩展的 App Groups 签名。" = "Shared storage unavailable. Check the App Groups signing settings for the app and extension.";
+"发送到 PikPak" = "Send to PikPak";
+"取消" = "Cancel";
+"存储" = "Save";
+"待导入" = "Pending Import";
+"文件" = "Files";
+"文本" = "Text";
+"无法读取这些项目。每次最多可分享 30 个文件和 32 KB 文本。" = "Couldn’t read these items. Share up to 30 files and 32 KB of text at a time.";
+"照片" = "Photos";
+"视频" = "Video";
+"链接" = "Link";

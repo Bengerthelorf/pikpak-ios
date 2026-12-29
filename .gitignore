@@ -1,0 +1,19 @@
+# Xcode and SwiftPM
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+build/
+.build/
+.swiftpm/
+*.xcarchive
+*.ipa
+*.xcresult
+*.mobileprovision
+*.p12
+Config/Local.xcconfig
+.env
+
+# Optional static iOS metadata backends
+Config/Providers.xcconfig
+PikPak/Resources/Licenses/metadata-go.txt

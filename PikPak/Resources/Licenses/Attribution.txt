@@ -1,0 +1,48 @@
+PikPak iOS
+
+This independent Swift implementation adapts the following Apache-2.0 projects.
+The upstream license is included in LICENSE.
+
+  PikPak-Droid
+  https://github.com/Bengerthelorf/pikpak-droid/tree/7f081a9
+  Android feature behavior, app artwork, local metadata provider sources,
+  data-only catalog rules, compatible backup formats and video resources.
+  The iOS interface, storage, background work and native extensions are new.
+  The launch icon was adapted to Apple's opaque app icon format. The optional
+  Go bridge is modified for static linking, provider selection, bounded
+  requests, HTTPS checks and device-specific builds.
+
+  pikpaktui
+  https://github.com/Bengerthelorf/pikpaktui/tree/c0bd635
+  Service contracts, request conventions, account and transfer formats
+  have been reimplemented in Swift.
+
+Other components
+
+  SwiftSoup 2.15.1
+  https://github.com/scinfu/SwiftSoup
+  MIT. See PikPak/Resources/SwiftSoup-LICENSE.txt.
+
+  Anime4K by bloc97
+  https://github.com/bloc97/Anime4K
+  MIT. See PikPak/Resources/Licenses/anime4k_dog.txt and the notice in
+  PikPak/Playback/VideoKernels.metal. The CNN weights and operations from
+  the Android shaders have been adapted to Metal.
+
+  MuLUT by Jiacheng Li, Chang Chen, Zhen Cheng and Zhiwei Xiong
+  https://github.com/ddlee-cn/MuLUT
+  MIT. See PikPak/Resources/Licenses/mulut.txt. The two packed model files
+  retain the Android weights. The evaluator has been ported to Metal.
+
+  Optional MetaTube SDK Go and dependencies
+  https://github.com/metatube-community/metatube-sdk-go
+  No SDK binary is included here. OptionalProviders/prepare.py generates
+  the corresponding license bundle when building the optional static archive.
+
+The iOS and macOS targets use operating system frameworks. Linux tests
+use the host system's OpenSSL, SQLite and zlib. No copies of those libraries,
+the Cloud preview toolchain, its simulator, or private signing material
+are included in this source distribution.
+
+PikPak and the names of other services and platforms are trademarks of their
+respective owners. This client is independent of the service operator.

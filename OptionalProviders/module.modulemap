@@ -1,0 +1,5 @@
+module CMetaTube {
+    header "CMetaTube.h"
+    link "PikPakCatalog"
+    export *
+}

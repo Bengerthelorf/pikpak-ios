@@ -1,0 +1,987 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		4D6D0CA012AE1E0B418F7C08 /* SwiftSoup in Frameworks */ = {
+			isa = PBXBuildFile;
+			productRef = D2138EE78F4DEB638A20716F /* SwiftSoup */;
+		};
+		ED8348AF6B9E44EBC6276741 /* PikPakWidget.appex in Embed App Extensions */ = {
+			isa = PBXBuildFile;
+			fileRef = 307F067C82905E6A1D409B7D /* PikPakWidget.appex */;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		6AB7BD929BA6313E4C2CE2EE /* PikPakShare.appex in Embed App Extensions */ = {
+			isa = PBXBuildFile;
+			fileRef = 025EAF83FAA6E02A9F3994E3 /* PikPakShare.appex */;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		C6ED1F7D8A67B945A406EE40 /* AppGroup.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C6ED1F7D8A67B945A406EE42 /* AppGroup.swift */;
+		};
+		C6ED1F7D8A67B945A406EE41 /* AppGroup.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = C6ED1F7D8A67B945A406EE42 /* AppGroup.swift */;
+		};
+		193CC206386AC0D5240248E1 /* PikPakFiles.appex in Embed App Extensions */ = {
+			isa = PBXBuildFile;
+			fileRef = 30A9F71EC2ACAD78280DE74A /* PikPakFiles.appex */;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		B8730108555249C993E0971D /* Support.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = BB05C4B84FD9E79A4085EE39 /* Support.swift */;
+		};
+		A29DCCE65A0C242F2BA35301 /* HTTP.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = DFBE59A9404B4EC1EF20A3D9 /* HTTP.swift */;
+		};
+		C671BBE7BE4A1E7A471D1997 /* Files.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 0219D4535BA7797E5DEEEF3E /* Files.swift */;
+		};
+		F3731B757C756930C58E90B4 /* JSON.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 6624BA4C1D096FABE08A04C3 /* JSON.swift */;
+		};
+		EE85D1E788D5E76B1E882CC3 /* Crypto.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = D5CE1116CAD00858E0E169EB /* Crypto.swift */;
+		};
+		62077278EF54D9C88A7A49B1 /* ContentID.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = AD5FCC2867435C659E1B0D7F /* ContentID.swift */;
+		};
+		403EB7BA1EF9BF39E2619B5B /* FilesCatalog.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 792FD7054600FB733E4118A1 /* FilesCatalog.swift */;
+		};
+		363048E76FBD49A987B622CD /* FilesGrant.swift in Sources */ = {
+			isa = PBXBuildFile;
+			fileRef = 03BEB3F69FC7B7B84001F5C0 /* FilesGrant.swift */;
+		};
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		9100A8C93E0DDE9E4512C1D5 /* proxy PikPakWidget */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10C1F19DB492BDDFA996798 /* Project */;
+			containerType = 1;
+			remoteGlobalIDString = C36D0FA03AF199288CDD6EC1;
+			remoteInfo = PikPakWidget;
+		};
+		4A3B8EFB2CD5727D13E6DA1E /* proxy PikPakShare */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10C1F19DB492BDDFA996798 /* Project */;
+			containerType = 1;
+			remoteGlobalIDString = 84A2CEFF3F71676E81556D53;
+			remoteInfo = PikPakShare;
+		};
+		0EC5326EDFAC95672023B46A /* proxy PikPak */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10C1F19DB492BDDFA996798 /* Project */;
+			containerType = 1;
+			remoteGlobalIDString = 239E7AE3B279716964D51047;
+			remoteInfo = PikPak;
+		};
+		536A28EA0AE671082B02DF30 /* proxy PikPakFiles */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10C1F19DB492BDDFA996798 /* Project */;
+			containerType = 1;
+			remoteGlobalIDString = 932EF560B757142D152662C4;
+			remoteInfo = PikPakFiles;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		18F56BDBE17E7CE6CB6FAE14 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				ED8348AF6B9E44EBC6276741 /* PikPakWidget.appex in Embed App Extensions */,
+				6AB7BD929BA6313E4C2CE2EE /* PikPakShare.appex in Embed App Extensions */,
+				193CC206386AC0D5240248E1 /* PikPakFiles.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		1EFF6A6F89F7087C60AD6479 /* Base.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Base.xcconfig;
+			sourceTree = "<group>";
+		};
+		D16CC84987DD579EC297AD27 /* Local.xcconfig.example */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text;
+			path = Local.xcconfig.example;
+			sourceTree = "<group>";
+		};
+		C62AE14271EC928A4BE02E04 /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		F4C1E983CA5FFF960FEF9174 /* Widget.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Widget.plist;
+			sourceTree = "<group>";
+		};
+		CEFF00F78C8E2E5A8C0ED3D9 /* Share.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Share.plist;
+			sourceTree = "<group>";
+		};
+		6D6B7241D9B9A9B0ED2D3B69 /* Groups.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = Groups.entitlements;
+			sourceTree = "<group>";
+		};
+		A1FF6B29F14A5DEEE3A78F61 /* CZlib */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder;
+			path = CZlib;
+			sourceTree = "<group>";
+		};
+		99C5555D10C255F74CBA526D /* PikPak.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = PikPak.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		307F067C82905E6A1D409B7D /* PikPakWidget.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = PikPakWidget.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		025EAF83FAA6E02A9F3994E3 /* PikPakShare.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = PikPakShare.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		00BE860F967120BB92FB82E1 /* PikPakUITests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = PikPakUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		C6ED1F7D8A67B945A406EE42 /* AppGroup.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/AppGroup.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		AE48AE30365C431F5E3FAE28 /* Provider.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Provider.plist;
+			sourceTree = "<group>";
+		};
+		03DD70F05310334FB58BA7E2 /* Full.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = Full.entitlements;
+			sourceTree = "<group>";
+		};
+		E320D4FE244721B6AF78E745 /* Provider.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = Provider.entitlements;
+			sourceTree = "<group>";
+		};
+		30A9F71EC2ACAD78280DE74A /* PikPakFiles.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = PikPakFiles.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		BB05C4B84FD9E79A4085EE39 /* Support.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/Support.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		DFBE59A9404B4EC1EF20A3D9 /* HTTP.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/HTTP.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		0219D4535BA7797E5DEEEF3E /* Files.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/Files.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		6624BA4C1D096FABE08A04C3 /* JSON.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/JSON.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		D5CE1116CAD00858E0E169EB /* Crypto.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/Crypto.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		AD5FCC2867435C659E1B0D7F /* ContentID.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/ContentID.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		792FD7054600FB733E4118A1 /* FilesCatalog.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/FilesCatalog.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+		03BEB3F69FC7B7B84001F5C0 /* FilesGrant.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PikPak/Kit/FilesGrant.swift;
+			sourceTree = SOURCE_ROOT;
+		};
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		2588BC495638E79F3DCA6065 /* PikPak */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PikPak;
+			sourceTree = "<group>";
+		};
+		91B1B697BA1EDA92CB639E48 /* Widget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		3EB0AE06E0967C7B5B000E2D /* ShareExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		CCE6A962399D89FBD0BDDDB3 /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		3461D03F3D80B107B0B88385 /* FileProvider */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FileProvider;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		9DF50000EFB83590DC2CF705 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4D6D0CA012AE1E0B418F7C08 /* SwiftSoup in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CE3CE32DA73A34D32A4BD3C9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		42FB9227880E842AF999C3F3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4622243376392B47C02CFEC6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0F23982CEF6837AC3ECA90E7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		7657F0DD95F8C750AD585621 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				1EFF6A6F89F7087C60AD6479 /* Base.xcconfig */,
+				D16CC84987DD579EC297AD27 /* Local.xcconfig.example */,
+				C62AE14271EC928A4BE02E04 /* Info.plist */,
+				F4C1E983CA5FFF960FEF9174 /* Widget.plist */,
+				CEFF00F78C8E2E5A8C0ED3D9 /* Share.plist */,
+				6D6B7241D9B9A9B0ED2D3B69 /* Groups.entitlements */,
+				E320D4FE244721B6AF78E745 /* Provider.entitlements */,
+				03DD70F05310334FB58BA7E2 /* Full.entitlements */,
+				AE48AE30365C431F5E3FAE28 /* Provider.plist */,
+				A1FF6B29F14A5DEEE3A78F61 /* CZlib */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		31066275A8F8AD1ECB354766 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				99C5555D10C255F74CBA526D /* PikPak.app */,
+				307F067C82905E6A1D409B7D /* PikPakWidget.appex */,
+				025EAF83FAA6E02A9F3994E3 /* PikPakShare.appex */,
+				30A9F71EC2ACAD78280DE74A /* PikPakFiles.appex */,
+				00BE860F967120BB92FB82E1 /* PikPakUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B33EB2F1B81AA6642606894E /* Main Group */ = {
+			isa = PBXGroup;
+			children = (
+				2588BC495638E79F3DCA6065 /* PikPak */,
+				91B1B697BA1EDA92CB639E48 /* Widget */,
+				3EB0AE06E0967C7B5B000E2D /* ShareExtension */,
+				3461D03F3D80B107B0B88385 /* FileProvider */,
+				CCE6A962399D89FBD0BDDDB3 /* UITests */,
+				7657F0DD95F8C750AD585621 /* Config */,
+				31066275A8F8AD1ECB354766 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		239E7AE3B279716964D51047 /* PikPak */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 92F8A46A53A80390F986DDCE /* PikPak configurations */;
+			buildPhases = (
+				E4978A47B19F7FE2A4E4EE3A /* Sources */,
+				9DF50000EFB83590DC2CF705 /* Frameworks */,
+				634F7D42087FDF77DFFA7E28 /* Resources */,
+				18F56BDBE17E7CE6CB6FAE14 /* Embed App Extensions */,
+			);
+			buildRules = ();
+			dependencies = (
+				D8096E677B308C4D48060349 /* depend PikPakWidget */,
+				32DF88646D44E3414367659E /* depend PikPakShare */,
+				2AEA6C7A55A15196CCF72505 /* depend PikPakFiles */,
+			);
+			fileSystemSynchronizedGroups = (
+				2588BC495638E79F3DCA6065 /* PikPak */,
+			);
+			name = PikPak;
+			packageProductDependencies = (
+				D2138EE78F4DEB638A20716F /* SwiftSoup */,
+			);
+			productName = PikPak;
+			productReference = 99C5555D10C255F74CBA526D /* PikPak.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C36D0FA03AF199288CDD6EC1 /* PikPakWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0370BD4CB839078D9875CACD /* PikPakWidget configurations */;
+			buildPhases = (
+				57EF53742E4F21F0BB5AC390 /* Sources */,
+				CE3CE32DA73A34D32A4BD3C9 /* Frameworks */,
+				3DE73C51700436ECB2C41F0A /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				91B1B697BA1EDA92CB639E48 /* Widget */,
+			);
+			name = PikPakWidget;
+			packageProductDependencies = ();
+			productName = PikPakWidget;
+			productReference = 307F067C82905E6A1D409B7D /* PikPakWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		84A2CEFF3F71676E81556D53 /* PikPakShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E19AF8634FB9C88BF74585A1 /* PikPakShare configurations */;
+			buildPhases = (
+				FF95D3AFDEACDE2E39A96300 /* Sources */,
+				42FB9227880E842AF999C3F3 /* Frameworks */,
+				96C1291FBECC52ED563710B8 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				3EB0AE06E0967C7B5B000E2D /* ShareExtension */,
+			);
+			name = PikPakShare;
+			packageProductDependencies = ();
+			productName = PikPakShare;
+			productReference = 025EAF83FAA6E02A9F3994E3 /* PikPakShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		23C4F306C1E4BE10AE0BAFB5 /* PikPakUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0865B5BA6A8C610DB66625D0 /* PikPakUITests configurations */;
+			buildPhases = (
+				E23CA0E3E1246FF23C834442 /* Sources */,
+				4622243376392B47C02CFEC6 /* Frameworks */,
+				25E8CBC2CB6AD3B82FC3ED7F /* Resources */,
+			);
+			buildRules = ();
+			dependencies = (
+				89472D320AF165BBD6DA9EF5 /* depend PikPak */,
+			);
+			fileSystemSynchronizedGroups = (
+				CCE6A962399D89FBD0BDDDB3 /* UITests */,
+			);
+			name = PikPakUITests;
+			packageProductDependencies = ();
+			productName = PikPakUITests;
+			productReference = 00BE860F967120BB92FB82E1 /* PikPakUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		932EF560B757142D152662C4 /* PikPakFiles */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 37249037F4832DC6D761A4B0 /* PikPakFiles configurations */;
+			buildPhases = (
+				27BAFD09D215F201ACF7CA38 /* Sources */,
+				0F23982CEF6837AC3ECA90E7 /* Frameworks */,
+				6063030E799C3B1E76B10E17 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				3461D03F3D80B107B0B88385 /* FileProvider */,
+			);
+			name = PikPakFiles;
+			packageProductDependencies = ();
+			productName = PikPakFiles;
+			productReference = 30A9F71EC2ACAD78280DE74A /* PikPakFiles.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10C1F19DB492BDDFA996798 /* Project */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 1640;
+				LastUpgradeCheck = 1640;
+				TargetAttributes = {
+					932EF560B757142D152662C4 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+					239E7AE3B279716964D51047 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+					C36D0FA03AF199288CDD6EC1 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+					84A2CEFF3F71676E81556D53 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+					23C4F306C1E4BE10AE0BAFB5 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = 239E7AE3B279716964D51047;
+					};
+				};
+			};
+			buildConfigurationList = BDE8B5C7AA3E6607EFDDB70E /* Project configurations */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				"zh-Hant",
+				en,
+				Base,
+			);
+			mainGroup = B33EB2F1B81AA6642606894E /* Main Group */;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			packageReferences = (
+				97B400A4626D30A3161B4929 /* SwiftSoup package */,
+			);
+			productRefGroup = 31066275A8F8AD1ECB354766 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				239E7AE3B279716964D51047 /* PikPak */,
+				C36D0FA03AF199288CDD6EC1 /* PikPakWidget */,
+				84A2CEFF3F71676E81556D53 /* PikPakShare */,
+				932EF560B757142D152662C4 /* PikPakFiles */,
+				23C4F306C1E4BE10AE0BAFB5 /* PikPakUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		634F7D42087FDF77DFFA7E28 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3DE73C51700436ECB2C41F0A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		96C1291FBECC52ED563710B8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		25E8CBC2CB6AD3B82FC3ED7F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6063030E799C3B1E76B10E17 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E4978A47B19F7FE2A4E4EE3A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57EF53742E4F21F0BB5AC390 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C6ED1F7D8A67B945A406EE40 /* AppGroup.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FF95D3AFDEACDE2E39A96300 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C6ED1F7D8A67B945A406EE41 /* AppGroup.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E23CA0E3E1246FF23C834442 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		27BAFD09D215F201ACF7CA38 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B8730108555249C993E0971D /* Support.swift in Sources */,
+				A29DCCE65A0C242F2BA35301 /* HTTP.swift in Sources */,
+				C671BBE7BE4A1E7A471D1997 /* Files.swift in Sources */,
+				F3731B757C756930C58E90B4 /* JSON.swift in Sources */,
+				EE85D1E788D5E76B1E882CC3 /* Crypto.swift in Sources */,
+				62077278EF54D9C88A7A49B1 /* ContentID.swift in Sources */,
+				403EB7BA1EF9BF39E2619B5B /* FilesCatalog.swift in Sources */,
+				363048E76FBD49A987B622CD /* FilesGrant.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D8096E677B308C4D48060349 /* depend PikPakWidget */ = {
+			isa = PBXTargetDependency;
+			target = C36D0FA03AF199288CDD6EC1 /* PikPakWidget */;
+			targetProxy = 9100A8C93E0DDE9E4512C1D5 /* proxy PikPakWidget */;
+		};
+		32DF88646D44E3414367659E /* depend PikPakShare */ = {
+			isa = PBXTargetDependency;
+			target = 84A2CEFF3F71676E81556D53 /* PikPakShare */;
+			targetProxy = 4A3B8EFB2CD5727D13E6DA1E /* proxy PikPakShare */;
+		};
+		89472D320AF165BBD6DA9EF5 /* depend PikPak */ = {
+			isa = PBXTargetDependency;
+			target = 239E7AE3B279716964D51047 /* PikPak */;
+			targetProxy = 0EC5326EDFAC95672023B46A /* proxy PikPak */;
+		};
+		2AEA6C7A55A15196CCF72505 /* depend PikPakFiles */ = {
+			isa = PBXTargetDependency;
+			target = 932EF560B757142D152662C4 /* PikPakFiles */;
+			targetProxy = 536A28EA0AE671082B02DF30 /* proxy PikPakFiles */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		D503783420F08A2AC2DA9009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				INFOPLIST_FILE = Config/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = "$(MAIN_ENTITLEMENTS)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Config/CZlib",
+					"$(CATALOG_HEADERS)",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(CATALOG_LIBRARY)",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lz",
+				);
+				ENABLE_PREVIEWS = YES;
+			};
+			name = Debug;
+		};
+		BD999A04C382A711595BD296 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				INFOPLIST_FILE = Config/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = "$(MAIN_ENTITLEMENTS)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				SWIFT_INCLUDE_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Config/CZlib",
+					"$(CATALOG_HEADERS)",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(CATALOG_LIBRARY)",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lz",
+				);
+				ENABLE_PREVIEWS = YES;
+			};
+			name = Release;
+		};
+		1FE99C7AD4917E14A6503ACF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				INFOPLIST_FILE = Config/Widget.plist;
+				CODE_SIGN_ENTITLEMENTS = "$(APP_ENTITLEMENTS)";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		C90A9062DDDE8DA00ED6748E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				INFOPLIST_FILE = Config/Widget.plist;
+				CODE_SIGN_ENTITLEMENTS = "$(APP_ENTITLEMENTS)";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		091DA222969D0B443965AB3E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				INFOPLIST_FILE = Config/Share.plist;
+				CODE_SIGN_ENTITLEMENTS = "$(APP_ENTITLEMENTS)";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		DE5FB87C752CB62B332BFA1A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				INFOPLIST_FILE = Config/Share.plist;
+				CODE_SIGN_ENTITLEMENTS = "$(APP_ENTITLEMENTS)";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		668BB08C14A91115F90E0C11 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				TEST_TARGET_NAME = PikPak;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Debug;
+		};
+		BD5D9B085BCA3835C29C07F5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				TEST_TARGET_NAME = PikPak;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Release;
+		};
+		D2FB55C3CFF9D602DF022D3E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1EFF6A6F89F7087C60AD6479 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_COMPILATION_MODE = incremental;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_NS_ASSERTIONS = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				MTL_FAST_MATH = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+			};
+			name = Debug;
+		};
+		BECCE86F0EDB9B4B8D9C878A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1EFF6A6F89F7087C60AD6479 /* Base.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ONLY_ACTIVE_ARCH = NO;
+				MTL_FAST_MATH = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+			};
+			name = Release;
+		};
+		73C3EA90149547B9BA8B1DCC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).files";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Provider.plist;
+				CODE_SIGN_ENTITLEMENTS = "$(PROVIDER_ENTITLEMENTS)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PIKPAK_FILE_PROVIDER";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lsqlite3",
+				);
+			};
+			name = Debug;
+		};
+		77C977720CDE57835CC38159 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).files";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Provider.plist;
+				CODE_SIGN_ENTITLEMENTS = "$(PROVIDER_ENTITLEMENTS)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PIKPAK_FILE_PROVIDER";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lsqlite3",
+				);
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		92F8A46A53A80390F986DDCE /* PikPak configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D503783420F08A2AC2DA9009 /* Debug */,
+				BD999A04C382A711595BD296 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0370BD4CB839078D9875CACD /* PikPakWidget configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1FE99C7AD4917E14A6503ACF /* Debug */,
+				C90A9062DDDE8DA00ED6748E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E19AF8634FB9C88BF74585A1 /* PikPakShare configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				091DA222969D0B443965AB3E /* Debug */,
+				DE5FB87C752CB62B332BFA1A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0865B5BA6A8C610DB66625D0 /* PikPakUITests configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				668BB08C14A91115F90E0C11 /* Debug */,
+				BD5D9B085BCA3835C29C07F5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BDE8B5C7AA3E6607EFDDB70E /* Project configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D2FB55C3CFF9D602DF022D3E /* Debug */,
+				BECCE86F0EDB9B4B8D9C878A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		37249037F4832DC6D761A4B0 /* PikPakFiles configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				73C3EA90149547B9BA8B1DCC /* Debug */,
+				77C977720CDE57835CC38159 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		97B400A4626D30A3161B4929 /* SwiftSoup package */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/scinfu/SwiftSoup.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.15.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D2138EE78F4DEB638A20716F /* SwiftSoup */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 97B400A4626D30A3161B4929 /* SwiftSoup package */;
+			productName = SwiftSoup;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A10C1F19DB492BDDFA996798 /* Project */;
+}

@@ -1,0 +1,3 @@
+"NSFaceIDUsageDescription" = "验证身份后打开你的云盘和影视库。";
+"NSPhotoLibraryAddUsageDescription" = "将你选择的照片或视频保存到系统照片图库。";
+"NSPhotoLibraryUsageDescription" = "选择你要定时备份的相簿，并读取其中的原始照片和视频以上传到指定云盘目录。";

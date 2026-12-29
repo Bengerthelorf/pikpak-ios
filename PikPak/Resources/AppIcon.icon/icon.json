@@ -1,0 +1,57 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.25330,0.55500,0.99800,1.00000",
+          "srgb:0.19608,0.40784,0.90196,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": "automatic"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Folder",
+      "layers": [
+        {
+          "name": "Folder",
+          "image-name": "Folder.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.23
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.08
+      }
+    },
+    {
+      "name": "Expression",
+      "layers": [
+        {
+          "name": "Expression",
+          "image-name": "Expression.svg",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.18
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.04
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

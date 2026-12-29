@@ -1,0 +1,3 @@
+"NSFaceIDUsageDescription" = "Verify your identity to open your drive and library.";
+"NSPhotoLibraryAddUsageDescription" = "Save selected photos and videos to your photo library.";
+"NSPhotoLibraryUsageDescription" = "Select an album for scheduled backup and read its original photos and videos to upload them to the chosen cloud folder.";
