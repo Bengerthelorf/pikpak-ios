@@ -19,31 +19,24 @@
 bash Scripts/build-ipa.sh
 ```
 
-在 GitHub 仓库的 **Actions → Unsigned iOS IPA → Run workflow** 可以手动构建。工作流使用 GitHub 的 macOS 构建机，编入 31 个本机影片来源、Gfriends 和三份 JSON 规则，校验后上传 `PikPak-unsigned` 构建产物，保留七天。推送代码不会自动构建。
+本机构建的输出在 `build/Unsigned/`。在该目录执行 `shasum -a 256 -c PikPak-unsigned.ipa.sha256` 检查文件完整性。本机构建默认不含应用凭据，可在 App 内填写个人凭据。
 
-- 留空 `age_recipient` 会生成可直接解压取得的未签名 IPA，适合公开分发。TMDB 凭据由使用者在 App 中填写。
-- 要随包提供自己的 TMDB 凭据，请按下方步骤指定接收公钥。GitHub 上只保留加密的 IPA 和校验文件。
+### 从 GitHub Releases 下载
 
-默认选择 `macos-26-intel`。遇到 GitHub 长时间无法分配构建机，可手动切换到 `macos-26`。两种构建机都编译 arm64 真机程序。首次成功打包的记录见 [GitHub Actions](https://github.com/Bengerthelorf/pikpak-ios/actions/runs/52524564559)。
+在 [Releases](https://github.com/Bengerthelorf/pikpak-ios/releases/latest) 下载 `PikPak-iOS-版本号-arm64-unsigned.ipa` 和 `SHA256SUMS`。把两个文件放在同一目录，执行 `shasum -a 256 -c SHA256SUMS`。发布版包含 TMDB、弹弹play、31 个本机影片来源、Gfriends 和三份 JSON 规则。
 
-本机构建的输出在 `build/Unsigned/`。在输出目录或下载解压后的目录内执行 `shasum -a 256 -c PikPak-unsigned.ipa.sha256` 检查文件完整性。用 `python3 Scripts/verify-ipa.py /path/to/PikPak-unsigned.ipa` 可在工程根目录重新检查真机架构、三个扩展、签名状态和必要资源。
+这是面向 iPhone 和 iPad 的 Release 包，包含主应用、小组件、分享和「文件」扩展。重签时请为各目标使用匹配的标识符、授权和描述文件。共享容器、钥匙串和「文件」访问的授权见下方说明。
 
-这是面向 iPhone 和 iPad 的 Release 包。普通设备安装前须给主应用和内嵌扩展分别签名，使用相匹配的标识符和描述文件。共享容器、钥匙串和“文件”访问的授权见下方说明。需要完整扩展能力时，建议先在 Xcode 配置自己的团队和权限再构建。云端示例、模拟器和源码 ZIP 均不能直接生成可安装的真机程序。
+### 发布新版本
 
-### 随包配置 TMDB
+1. 在仓库的 **Settings → Secrets and variables → Actions** 设置 `TMDB_API_READ_TOKEN`、`DANDANPLAY_APP_ID` 和 `DANDANPLAY_APP_SECRET`。**任何下载公开 IPA 的人均可提取这三项凭据。** 只使用允许公开分发的应用凭据。更新 Secret 后需要重新构建，已下载的版本仍保留旧值。
+2. 用 **Actions → Check provider credentials** 检查 TMDB 配置、弹弹play 签名搜索和弹幕下载。测试使用公开的示例剧名，日志不输出凭据或弹幕内容。
+3. 在 [Config/Base.xcconfig](Config/Base.xcconfig) 更新版本号和构建号，发布说明放在 `Docs/Releases/版本号.md`。推送对应的 `v主版本.次版本.修订号` 标签，或在 **Actions → Unsigned iOS IPA → Run workflow** 选 `main` 并勾选 `publish`。脚本在 macOS 上构建，核对最终包后将 IPA 和 SHA256SUMS 直接发到 GitHub Releases。普通分支推送不触发发版。
+4. 仅测试构建时，在 `main` 上取消勾选 `publish`。此时跳过应用凭据注入，构建产物在 Actions 保留七天。两种可选的 macOS 构建机均生成真机 arm64 程序。
 
-公开仓库的 Actions 产物可由他人下载。**解密后的 IPA 内含可提取的应用凭据，仅供本人保管。** 请勿把令牌、接收私钥或带凭据的 IPA 提交到仓库、附到公开发布页或写入工单。
+发布版可在工程根目录用 `python3 Scripts/verify-ipa.py --catalog --tmdb --dandanplay /path/to/app.ipa` 检查架构、扩展、签名状态、来源和内置凭据。凭据只写入主应用资源，源码和个人备份中不包含应用内置值。
 
-1. 在仓库的 Settings → Secrets and variables → Actions 添加 `TMDB_API_READ_TOKEN`，填写 TMDB 读取令牌或 v3 API 密钥。
-2. 在本机安装 [age](https://github.com/FiloSottile/age)，运行 `age-keygen -o pikpak.agekey`。保存好私钥，将 `age-keygen -y pikpak.agekey` 打印的 **公钥** 填入工作流的 `age_recipient`。只接受以 `age1` 开头的接收公钥。此构建方式由个人仓库所有者在 `main` 上手动发起。
-3. 下载构建产物并解压。在解压目录执行以下命令，将私钥路径换成本机保存的位置。
-
-```sh
-age -d -i /path/to/pikpak.agekey -o PikPak-unsigned.ipa PikPak-unsigned.ipa.age
-shasum -a 256 -c PikPak-unsigned.ipa.sha256
-```
-
-登录后进入“设置 → 影视库目录 → 资料来源”。TMDB 凭据栏留空时使用应用内置值，个人凭据优先。关闭“启用 TMDB”可以停止请求。内置凭据不会写入个人同步记录。GitHub Secret 变更后需重新构建才能更新包内凭据。
+登录后进入「设置 → 影视库目录 → 资料来源」。TMDB 凭据栏留空时使用内置值，填写后个人凭据优先。关闭「启用 TMDB」可以停止请求。「设置 → 播放器 → 弹幕服务」中的弹弹play 与 Android 版一样优先使用包内凭据，源码构建未内置时可以手动填写。配置兼容服务地址后，应用只向所选服务查询，不转发官方凭据。
 
 ### 原生试用与 Xcode 画布
 

@@ -102,6 +102,25 @@ struct CommentEpisode: Identifiable, Equatable, Sendable {
 }
 
 struct CommentService: Sendable {
+    // Only the signed request uses this resource. Keep it out of personal
+    // credentials, backups, extensions and the settings text fields.
+    struct Credentials: Decodable, Sendable {
+        let appId: String
+        let appSecret: String
+    }
+
+    static let bundled: Credentials? = {
+        #if os(iOS)
+        guard let url = Bundle.main.url(forResource: "DandanPlay", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let value = try? JSONDecoder().decode(Credentials.self, from: data),
+              !value.appId.trimmed.isEmpty, !value.appSecret.trimmed.isEmpty else { return nil }
+        return value
+        #else
+        return nil
+        #endif
+    }()
+
     let endpoint: URL
     let custom: Bool
     let appID: String
@@ -109,11 +128,12 @@ struct CommentService: Sendable {
     let http: any HTTPTransport
     var identifier: String { Digest.sha256(Data((endpoint.absoluteString + "|" + appID).utf8)).hex }
 
-    init(keys: ServiceKeys, http: any HTTPTransport = HTTPClient.shared) throws {
+    init(keys: ServiceKeys, http: any HTTPTransport = HTTPClient.shared,
+         bundled: Credentials? = CommentService.bundled) throws {
         self.http = http
         custom = !keys.danmaku.trimmed.isEmpty
-        appID = custom ? "" : keys.appID.trimmed
-        secret = custom ? "" : keys.appSecret.trimmed
+        appID = custom ? "" : (bundled?.appId ?? keys.appID).trimmed
+        secret = custom ? "" : (bundled?.appSecret ?? keys.appSecret).trimmed
         if custom {
             guard var url = MetadataServices.resource(keys.danmaku) else { throw PikError.invalidInput }
             if url.path.hasSuffix("/api/v2") { url.deleteLastPathComponent(); url.deleteLastPathComponent() }
@@ -153,13 +173,20 @@ struct CommentService: Sendable {
             request.setValue(timestamp, forHTTPHeaderField: "X-Timestamp")
             request.setValue(signature, forHTTPHeaderField: "X-Signature")
         }
-        request.timeoutInterval = 16
         for _ in 0..<4 {
+            request.timeoutInterval = 16
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
             let response = try await http.isolated(request, limit: 8 << 20)
             if [301,302,303,307,308].contains(response.status) {
                 guard let path = response.header("Location"),
                       let next = URL(string: path, relativeTo: request.url)?.absoluteURL.absoluteString.asHTTPS,
-                      next.host == endpoint.host, next.port == endpoint.port else { throw PikError.denied }
+                      let host = next.host?.lowercased() else { throw PikError.denied }
+                // Official comments are served by the provider's download hosts.
+                // Compatible endpoints remain restricted to their own origin.
+                let sameOrigin = host == endpoint.host?.lowercased() && (next.port ?? 443) == (endpoint.port ?? 443)
+                let download = !custom && (next.port ?? 443) == 443 &&
+                    (host.hasSuffix(".dandanplay.net") || host.hasSuffix(".dandanplay.com"))
+                guard sameOrigin || download else { throw PikError.denied }
                 request = try URLRequest(https: next)
                 continue
             }

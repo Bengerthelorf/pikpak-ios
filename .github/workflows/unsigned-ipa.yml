@@ -1,6 +1,8 @@
 name: Unsigned iOS IPA
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       host:
@@ -8,30 +10,49 @@ on:
         description: Select a standard macOS host. The iOS target stays arm64.
         default: macos-26-intel
         options: [macos-26-intel, macos-26]
-      age_recipient:
-        type: string
-        description: Public age recipient for a private build with TMDB. Leave blank to build without an embedded token.
-        required: false
-        default: ''
+      publish:
+        type: boolean
+        description: Publish an unsigned IPA with public TMDB and DandanPlay credentials to GitHub Releases
+        default: true
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: inputs.age_recipient == '' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ inputs.host == 'macos-26' && 'macos-26' || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 100
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out the selected revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Match the release tag to the app version
+        id: version
+        run: |
+          version=$(awk '$1 == "MARKETING_VERSION" {print $3}' Config/Base.xcconfig)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Expected the tag v$version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Check the configured TMDB credential
-        if: inputs.age_recipient != ''
+        if: github.ref_type == 'tag' || inputs.publish
         env:
           TMDB_API_READ_TOKEN: ${{ secrets.TMDB_API_READ_TOKEN }}
-        run: python3 -I Scripts/package-tmdb.py --check-service
+        run: python3 -I Scripts/package-providers.py --check-service
+      - name: Check DandanPlay credentials are present
+        if: github.ref_type == 'tag' || inputs.publish
+        env:
+          DANDANPLAY_APP_ID: ${{ secrets.DANDANPLAY_APP_ID }}
+          DANDANPLAY_APP_SECRET: ${{ secrets.DANDANPLAY_APP_SECRET }}
+        run: |
+          : "${DANDANPLAY_APP_ID:?Missing DANDANPLAY_APP_ID}"
+          : "${DANDANPLAY_APP_SECRET:?Missing DANDANPLAY_APP_SECRET}"
       - name: Check Apple SDK and Metal toolchain
         run: |
           xcodebuild -version
@@ -52,42 +73,66 @@ jobs:
           tar -xzf go.tar.gz
           "$RUNNER_TEMP/go/bin/go" version
           echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
-      - name: Prepare private delivery
-        if: inputs.age_recipient != ''
-        env:
-          RECIPIENT: ${{ inputs.age_recipient }}
-        run: |
-          [[ "$RECIPIENT" =~ ^age1[a-z0-9]+$ ]]
-          GOBIN="$RUNNER_TEMP/bin" go install filippo.io/age/cmd/age@v1.4.0
-          "$RUNNER_TEMP/bin/age" -r "$RECIPIENT" < /dev/null > /dev/null
       - name: Compile 31 on-device movie providers and Gfriends for iPhoneOS
         run: python3 OptionalProviders/prepare.py --device-only
-      - name: Build and validate unsigned iPhone and iPad app
-        run: |
-          bash Scripts/build-ipa.sh
-          python3 Scripts/verify-ipa.py --catalog build/Unsigned/PikPak-unsigned.ipa
-      - name: Package TMDB and encrypt the private IPA
-        if: inputs.age_recipient != ''
+      - name: Build unsigned iPhone and iPad app
+        run: bash Scripts/build-ipa.sh
+      - name: Embed the TMDB and DandanPlay credentials in the public release
+        if: github.ref_type == 'tag' || inputs.publish
         env:
-          RECIPIENT: ${{ inputs.age_recipient }}
           TMDB_API_READ_TOKEN: ${{ secrets.TMDB_API_READ_TOKEN }}
+          DANDANPLAY_APP_ID: ${{ secrets.DANDANPLAY_APP_ID }}
+          DANDANPLAY_APP_SECRET: ${{ secrets.DANDANPLAY_APP_SECRET }}
+        run: python3 -I Scripts/package-providers.py build/Unsigned/PikPak-unsigned.ipa
+      - name: Verify the final app and generate SHA256SUMS
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PUBLISH: ${{ github.ref_type == 'tag' || inputs.publish }}
         run: |
-          set -eu
-          umask 077
-          ipa=build/Unsigned/PikPak-unsigned.ipa
-          trap 'rm -f "$ipa"' EXIT
-          python3 -I Scripts/package-tmdb.py "$ipa"
-          unset TMDB_API_READ_TOKEN
-          python3 Scripts/verify-ipa.py --catalog --tmdb "$ipa"
-          (cd build/Unsigned && shasum -a 256 PikPak-unsigned.ipa > PikPak-unsigned.ipa.sha256)
-          "$RUNNER_TEMP/bin/age" -r "$RECIPIENT" -o "$ipa.age" "$ipa"
+          ipa="PikPak-iOS-$VERSION-arm64-unsigned.ipa"
+          mkdir dist
+          mv build/Unsigned/PikPak-unsigned.ipa "dist/$ipa"
+          args=(--catalog --version "$VERSION")
+          if [[ "$PUBLISH" == true ]]; then args+=(--tmdb --dandanplay); fi
+          python3 Scripts/verify-ipa.py "${args[@]}" "dist/$ipa"
+          (cd dist && shasum -a 256 "$ipa" > SHA256SUMS)
       - name: Save unsigned IPA and SHA-256
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PikPak-unsigned
-          path: |
-            build/Unsigned/${{ inputs.age_recipient != '' && 'PikPak-unsigned.ipa.age' || 'PikPak-unsigned.ipa' }}
-            build/Unsigned/PikPak-unsigned.ipa.sha256
+          path: dist/
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag' || inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out release notes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: Docs/Releases
+      - name: Download the verified build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: PikPak-unsigned
+          path: dist
+      - name: Publish the IPA and SHA256SUMS to GitHub Releases
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          ipa="dist/PikPak-iOS-$VERSION-arm64-unsigned.ipa"
+          (cd dist && sha256sum --check SHA256SUMS)
+          notes="Docs/Releases/$VERSION.md"
+          args=(--generate-notes)
+          if [[ -f "$notes" ]]; then args=(--notes-file "$notes"); fi
+          gh release create "v$VERSION" "$ipa" dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "PikPak-iOS $VERSION" "${args[@]}" --latest

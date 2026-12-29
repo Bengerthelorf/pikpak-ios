@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Inspect a PikPak unsigned device build without extracting or running it."""
 import argparse
+import json
 import plistlib
 import re
 import stat
@@ -64,7 +65,7 @@ def verify_catalog(archive):
     print("Verified 31 embedded movie providers, Gfriends, Go notices and three JSON rules.")
 
 
-def verify(path, catalog=False, tmdb=False):
+def verify(path, catalog=False, tmdb=False, dandanplay=False, version=None):
     with ZipFile(path) as archive:
         files = archive.namelist()
         require(len(files) == len(set(files)), "duplicate ZIP entry")
@@ -81,6 +82,8 @@ def verify(path, catalog=False, tmdb=False):
         extensions = {part for name in files for part in name.split("/") if part.endswith(".appex")}
         require(extensions == {name + ".appex" for name in PLUGINS}, "unexpected or missing extensions")
         info = plistlib.loads(archive.read(APP + "/Info.plist"))
+        if version:
+            require(info["CFBundleShortVersionString"] == version, "unexpected release version")
         identifier = info["CFBundleIdentifier"]
         require(identifier and "$" not in identifier and info["CFBundlePackageType"] == "APPL",
                 "invalid application identifier or bundle type")
@@ -113,6 +116,14 @@ def verify(path, catalog=False, tmdb=False):
                     re.fullmatch(rb"[A-Za-z0-9._~+/=-]{32,4096}", archive.read(tokens[0])),
                     "invalid or missing application TMDB credential")
             print("Verified the TMDB credential is packaged in the main app.")
+        if dandanplay:
+            configs = [name for name in files if name.endswith("/DandanPlay.json")]
+            require(configs == [f"{APP}/DandanPlay.json"], "expected DandanPlay only in the main app")
+            config = json.loads(archive.read(configs[0]))
+            require(isinstance(config, dict) and set(config) == {"appId", "appSecret"} and
+                    all(isinstance(v, str) and v.strip() and v.isprintable() for v in config.values()),
+                    "invalid DandanPlay credentials")
+            print("Verified the DandanPlay credentials are packaged in the main app.")
         print(f"Verified {identifier} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']})"
               " for iOS arm64, unsigned app and three extensions.")
 
@@ -122,8 +133,10 @@ if __name__ == "__main__":
     parser.add_argument("ipa", type=Path)
     parser.add_argument("--catalog", action="store_true")
     parser.add_argument("--tmdb", action="store_true")
+    parser.add_argument("--dandanplay", action="store_true")
+    parser.add_argument("--version", help="expected marketing version of the packaged app")
     try:
         args = parser.parse_args()
-        verify(args.ipa, args.catalog, args.tmdb)
+        verify(args.ipa, args.catalog, args.tmdb, args.dandanplay, args.version)
     except (OSError, ValueError, BadZipFile, KeyError, struct.error, plistlib.InvalidFileException) as error:
         sys.exit(f"Invalid unsigned IPA: {error}")

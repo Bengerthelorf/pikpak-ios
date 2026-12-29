@@ -24,4 +24,4 @@ jobs:
         if: success() || failure()
         env:
           TMDB_API_READ_TOKEN: ${{ secrets.TMDB_API_READ_TOKEN }}
-        run: python3 -I Scripts/package-tmdb.py --check-service
+        run: python3 -I Scripts/package-providers.py --check-service

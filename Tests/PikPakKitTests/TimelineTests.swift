@@ -87,6 +87,51 @@ struct TimelineTests {
         #expect(request.url?.absoluteString.contains("my-secret") == false)
     }
 
+    @Test func bundledCommentsUseSignedSearchAndUnsignedDownload() async throws {
+        let keys = ServiceKeys(appID: "legacy", appSecret: "old")
+        let config = try JSONDecoder().decode(CommentService.Credentials.self, from:
+            Data(#"{"appId":"sample","appSecret":"example-key"}"#.utf8))
+        let redirect = HTTPReply(data: Data(), status: 302, headers: ["Location": "https://cas2.dandanplay.net/test"])
+        let http = Fixture(replies: [redirect, HTTPReply(["comments": [["p":"1,1,255,0","m":"test"]]])])
+        let client = try CommentService(keys: keys, http: http, bundled: config)
+        let comments = try await client.comments("31")
+        #expect(comments.list.first?.text == "test")
+        let requests = await http.requests
+        #expect(requests.count == 2)
+        #expect(requests[0].url?.host == "api.dandanplay.net")
+        #expect(requests[0].value(forHTTPHeaderField: "X-AppId") == "sample")
+        let timestamp = try #require(requests[0].value(forHTTPHeaderField: "X-Timestamp"))
+        let payload = Data(("sample" + timestamp + "/api/v2/comment/31" + "example-key").utf8)
+        #expect(requests[0].value(forHTTPHeaderField: "X-Signature") == Digest.sha256(payload).base64EncodedString())
+        #expect(requests[1].url?.host == "cas2.dandanplay.net")
+        for name in ["X-AppId", "X-Timestamp", "X-Signature"] {
+            #expect(requests[1].value(forHTTPHeaderField: name) == nil)
+        }
+        let backup = String(decoding: try JSONEncoder().encode(keys), as: UTF8.self)
+        #expect(!backup.contains("example-key"))
+        #expect(!backup.contains("sample"))
+        let legacy = try CommentService(keys: keys, bundled: nil)
+        #expect(legacy.appID == "legacy")
+        #expect(throws: PikError.unavailable) { try CommentService(keys: ServiceKeys(), bundled: nil) }
+    }
+
+    @Test func commentsRestrictRedirectsAndIsolateCustomServers() async throws {
+        let config = CommentService.Credentials(appId: "sample", appSecret: "example-key")
+        for address in ["http://cas2.dandanplay.net/a", "https://bad-dandanplay.net/a",
+                        "https://cas2.dandanplay.net:444/a", "https://dandanplay.net.example.org/a"] {
+            let http = Fixture(replies: [.init(data: Data(), status: 302, headers: ["Location": address])])
+            let client = try CommentService(keys: ServiceKeys(), http: http, bundled: config)
+            await #expect(throws: PikError.denied) { try await client.comments("31") }
+            #expect(await http.requests.count == 1)
+        }
+        let http = Fixture(replies: [.init(data: Data(), status: 302, headers: ["Location": "https://cas2.dandanplay.net/test"])])
+        let custom = ServiceKeys(danmaku: "https://custom.example.org/")
+        let client = try CommentService(keys: custom, http: http, bundled: config)
+        await #expect(throws: PikError.denied) { try await client.comments("31") }
+        #expect(client.appID.isEmpty && client.secret.isEmpty)
+        #expect(await http.requests.first?.value(forHTTPHeaderField: "X-AppId") == nil)
+    }
+
     @Test func skipRulesRespectManualSeeks() {
         let opening = RepeatRange(start: 12, end: 40)
         let ending = RepeatRange(start: 402, end: 438)

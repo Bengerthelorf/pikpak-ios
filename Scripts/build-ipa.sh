@@ -30,7 +30,13 @@ out="$PWD/build/Unsigned"
 derived="$PWD/build/UnsignedDerivedData"
 mkdir -p "$out"
 echo "Building PikPak for iOS devices using iPhoneOS $sdk"
-xcodebuild -project PikPak.xcodeproj -scheme PikPak -configuration Release \
+# Limit simultaneous compiler jobs on shared macOS hosts. Local builds keep
+# the Xcode defaults. Both paths use the same optimized Release settings.
+limits=()
+if [[ "${GITHUB_ACTIONS:-}" = true ]]; then
+    limits=(-jobs 2 COMPILER_INDEX_STORE_ENABLE=NO)
+fi
+xcodebuild ${limits[@]+"${limits[@]}"} -project PikPak.xcodeproj -scheme PikPak -configuration Release \
     -destination 'generic/platform=iOS' -sdk iphoneos -derivedDataPath "$derived" \
     -onlyUsePackageVersionsFromResolvedFile \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \

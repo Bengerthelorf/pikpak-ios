@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add a build-only TMDB credential to an unsigned IPA, never to source or logs."""
+"""Embed TMDB and DandanPlay credentials in the public IPA without printing them."""
 import argparse
 import http.client
 import json
@@ -10,7 +10,8 @@ import sys
 import urllib.parse
 from zipfile import ZipFile, ZIP_DEFLATED
 
-ENTRY = "Payload/PikPak.app/TMDB.token"
+TMDB = "Payload/PikPak.app/TMDB.token"
+DANDAN = "Payload/PikPak.app/DandanPlay.json"
 
 
 def credential():
@@ -48,14 +49,21 @@ def check_service(token):
 
 
 def package(path, token):
+    config = {"appId": os.environ.pop("DANDANPLAY_APP_ID", "").strip(),
+              "appSecret": os.environ.pop("DANDANPLAY_APP_SECRET", "").strip()}
+    if not all(v and v.isprintable() and len(v) <= 4096 for v in config.values()):
+        sys.exit("Set DANDANPLAY_APP_ID and DANDANPLAY_APP_SECRET in repository secrets.")
+    entries = {TMDB: token.encode("ascii"), DANDAN: json.dumps(config).encode()}
     with ZipFile(path, "a") as archive:
-        if ENTRY in archive.namelist() or "Payload/PikPak.app/PikPak" not in archive.namelist():
-            sys.exit("Expected a fresh unsigned PikPak archive without a TMDB credential.")
-        archive.writestr(ENTRY, token.encode("ascii"), compress_type=ZIP_DEFLATED)
+        names = archive.namelist()
+        if set(entries).intersection(names) or "Payload/PikPak.app/PikPak" not in names:
+            sys.exit("Expected a fresh unsigned PikPak archive without embedded credentials.")
+        for name, data in entries.items():
+            archive.writestr(name, data, compress_type=ZIP_DEFLATED)
     with ZipFile(path) as archive:
-        if archive.read(ENTRY) != token.encode("ascii"):
-            sys.exit("Could not verify the packaged TMDB credential.")
-    print("Packaged the configured TMDB credential.")
+        if not all(archive.read(name) == data for name, data in entries.items()):
+            sys.exit("Could not verify the packaged credentials.")
+    print("Verified both packaged provider credentials against the repository secrets.")
 
 
 if __name__ == "__main__":

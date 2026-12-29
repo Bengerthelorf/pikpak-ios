@@ -211,17 +211,27 @@ struct CommentsConfiguration: View {
 
     private var valid: Bool {
         if !host.trimmed.isEmpty { return MetadataServices.resource(host) != nil }
+        if CommentService.bundled != nil { return true }
         return (!autoLoad && appID.trimmed.isEmpty && secret.trimmed.isEmpty) ||
                (!appID.trimmed.isEmpty && !secret.trimmed.isEmpty)
     }
     var body: some View {
         Form {
             Section {
-                TextField("App ID", text: $appID)
-                SecureField("App Secret", text: $secret)
+                if CommentService.bundled != nil {
+                    LabeledContent("当前凭据") {
+                        if host.trimmed.isEmpty { Text("应用内置") }
+                        else { Text("兼容服务") }
+                    }
+                } else {
+                    TextField("App ID", text: $appID)
+                    SecureField("App Secret", text: $secret)
+                }
                 Link("弹弹play 开放平台", destination: URL(string: "https://doc.dandanplay.com/")!)
             } header: { Text("弹弹play") } footer: {
-                Text("请使用自己的应用凭据。凭据存放于钥匙串。")
+                if CommentService.bundled == nil {
+                    Text("请使用自己的应用凭据。凭据存放于钥匙串。")
+                }
             }
             Section {
                 TextField("HTTPS 地址", text: $host).keyboardType(.URL)
