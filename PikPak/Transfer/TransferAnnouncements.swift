@@ -97,6 +97,15 @@ struct TransferAlertSettings: View {
                 if enabled && !ActivityAuthorizationInfo().areActivitiesEnabled { denied = true }
                 else { model.state.liveTransfers = enabled }
             }))
+            Toggle("在灵动岛和锁定屏幕显示索引进度", isOn: Binding(get: {
+                model.state.liveIndex != false && ActivityAuthorizationInfo().areActivitiesEnabled
+            }, set: { enabled in
+                if enabled && !ActivityAuthorizationInfo().areActivitiesEnabled { denied = true }
+                else {
+                    model.state.liveIndex = enabled
+                    model.native?.refreshIndexActivity()
+                }
+            }))
             Toggle("传输完成或失败时通知", isOn: Binding(get: {
                 model.state.transferAlerts == true
             }, set: { enabled in
@@ -109,7 +118,7 @@ struct TransferAlertSettings: View {
         } header: {
             Text("实时活动与通知")
         } footer: {
-            Text("仅显示任务数、进度和速度。应用在后台时，进度更新可能会延迟。")
+            Text("索引只显示已处理的项数和用时，传输显示任务数、进度和速度。应用在后台时，更新可能会延迟。")
         }
     }
 

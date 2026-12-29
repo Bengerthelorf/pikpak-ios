@@ -86,6 +86,7 @@ final class Workspace: ObservableObject {
     @Published var readingHistory = false
     var historyPages = Set<String>()
     @Published var indexProgress: Int?
+    @Published var loginRequired = false
     @Published var matchStatus: String?
     @Published var cloudRevision = 0
     @Published var inboxCount = 0

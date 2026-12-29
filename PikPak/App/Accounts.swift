@@ -15,6 +15,10 @@ final class Accounts: ObservableObject {
     @Published private(set) var current: Workspace?
     @Published private(set) var ready = false
     @Published var loginPresented = false
+    @Published private(set) var hasSavedPassword = false
+    @Published private(set) var retryingLogin = false
+    private(set) var loginAccount: KnownAccount?
+    private(set) var rememberOnLogin = false
     @Published var locked = false
     @Published var error: String?
     @Published var transitioning = false
@@ -71,10 +75,14 @@ final class Accounts: ObservableObject {
         try await choose(key)
     }
 
-    func signIn(username: String, password: String) async throws {
-        guard !transitioning, !locked else { throw PikError.stale }
-        transitioning = true
-        defer { transitioning = false }
+    func presentLogin(for account: KnownAccount? = nil, remember: Bool = false) {
+        guard !locked, !transitioning, !retryingLogin else { return }
+        loginAccount = account
+        rememberOnLogin = remember
+        loginPresented = true
+    }
+
+    private func authenticate(username: String, password: String) async throws -> Session {
         let epoch = accessEpoch
         let session: Session
         do { session = try await SignIn.login(username: username, password: password) }
@@ -87,9 +95,26 @@ final class Accounts: ObservableObject {
         }
         try Task.checkCancellation()
         guard !locked, epoch == accessEpoch else { throw PikError.stale }
+        return session
+    }
+
+    func signIn(username: String, password: String, remember: Bool) async throws {
+        guard !transitioning, !locked, !retryingLogin else { throw PikError.stale }
+        transitioning = true
+        defer { transitioning = false }
+        let epoch = accessEpoch
+        let expected = loginAccount
+        let session = try await authenticate(username: username, password: password)
+        if let expected, expected.id != session.namespace { throw PikError.ownerChanged }
         let profile = KnownAccount(id: session.namespace, username: session.username)
         if current?.native?.namespace == profile.id { await closeWorkspace() }
         guard !locked, epoch == accessEpoch else { throw CancellationError() }
+        let key = "password." + profile.id
+        if remember {
+            try Keychain.write(password, key: key, whenUnlocked: true)
+        } else {
+            try Keychain.delete(key)
+        }
         try Keychain.write(session, key: session.credentialKey)
         var saved = known.filter { $0.id != profile.id }
         saved.insert(profile, at: 0)
@@ -97,6 +122,61 @@ final class Accounts: ObservableObject {
         known = saved
         try await show(session)
         loginPresented = false
+    }
+
+    /// Called only after a rejected PikPak session, or an explicit retry.
+    /// The shared client validates the returned identity before committing it.
+    func recover(_ expired: Session) async throws -> Session {
+        guard let services = current?.native, services.namespace == expired.namespace,
+              !services.closed, !transitioning, !locked, !loginPresented,
+              UIApplication.shared.applicationState == .active else { throw PikError.signedOut }
+        let key = "password." + expired.namespace
+        guard hasSavedPassword, let password = try Keychain.read(String.self, key: key), !password.isEmpty
+        else { throw PikError.signedOut }
+        let epoch = accessEpoch
+        do {
+            let fresh = try await authenticate(username: expired.username, password: password)
+            guard !locked, !transitioning, !loginPresented, accessEpoch == epoch, hasSavedPassword,
+                  current?.native === services, !services.closed else { throw CancellationError() }
+            return fresh
+        } catch PikError.credentials {
+            // Never keep submitting a rejected password for subsequent page requests.
+            guard current?.native === services, accessEpoch == epoch, !locked,
+                  !transitioning, !loginPresented else { throw CancellationError() }
+            try forgetPassword()
+            throw PikError.signedOut
+        }
+    }
+
+    func retryLogin() async {
+        guard !transitioning, !retryingLogin, !locked, let services = current?.native,
+              let account = known.first(where: { $0.id == services.namespace }) else { return }
+        guard hasSavedPassword else { presentLogin(for: account); return }
+        retryingLogin = true
+        defer { retryingLogin = false }
+        do {
+            try await services.client.retryLogin()
+            guard current?.native === services, !services.closed, !locked, let current else { return }
+            current.loginRequired = false
+            current.error = nil
+            services.run { services, workspace in
+                var info = try await services.client.account()
+                if info.name.isEmpty { info.name = services.username }
+                workspace.account = info
+            }
+            await current.refresh(current.path.last ?? .folder(.root))
+            if !current.libraryFolders.isEmpty { current.ensureIndex() }
+        } catch is CancellationError {
+        } catch {
+            guard current?.native === services, !locked else { return }
+            services.report(error)
+        }
+    }
+
+    func forgetPassword() throws {
+        guard !locked, let namespace = current?.native?.namespace else { throw PikError.stale }
+        try Keychain.delete("password." + namespace)
+        hasSavedPassword = false
     }
 
     func choose(_ namespace: String) async throws {
@@ -111,11 +191,12 @@ final class Accounts: ObservableObject {
 
     private func show(_ session: Session) async throws {
         let epoch = accessEpoch
-        let services = try NativeServices(session: session)
+        let services = try NativeServices(session: session, accounts: self)
         let workspace = Workspace(services: services)
         await closeWorkspace()
         guard !locked, epoch == accessEpoch else { throw CancellationError() }
         defaults.set(session.namespace, forKey: lastID)
+        hasSavedPassword = Keychain.contains("password." + session.namespace)
         current = workspace
         services.accounts = self
         services.attach(workspace)
@@ -135,6 +216,7 @@ final class Accounts: ObservableObject {
         if current?.native?.namespace == namespace { await closeWorkspace() }
         if defaults.string(forKey: lastID) == namespace { defaults.removeObject(forKey: lastID) }
         try AppBridge.removeInbox(scope: namespace)
+        try Keychain.delete("password." + namespace)
         try Keychain.delete("session." + namespace)
         try Keychain.delete("vault." + namespace)
         try Keychain.delete("providers." + namespace)
@@ -154,6 +236,7 @@ final class Accounts: ObservableObject {
         verification.cancel()
         let workspace = current
         current = nil
+        hasSavedPassword = false
         workspace?.endTrial()
         await workspace?.native?.close()
         withExtendedLifetime(workspace) {}

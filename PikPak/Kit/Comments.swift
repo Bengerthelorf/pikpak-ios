@@ -190,6 +190,8 @@ struct CommentService: Sendable {
                 request = try URLRequest(https: next)
                 continue
             }
+            // A provider credential failure does not expire the PikPak account.
+            if response.status == 401 { throw PikError.service(401, "") }
             let result = try response.checkedJSON()
             guard result["success"].flag != false else { throw PikError.unavailable }
             return result

@@ -8,6 +8,7 @@ struct PikPakWidgets: WidgetBundle {
         ContinueWatching()
         HomeFoldersWidget()
         TransferActivity()
+        IndexActivity()
     }
 }
 

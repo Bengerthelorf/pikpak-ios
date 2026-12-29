@@ -138,12 +138,8 @@ extension Workspace {
 
     func syncIndex(full: Bool = false) async {
         guard let native, !native.closed else { return }
-        indexProgress = 0
-        defer { indexProgress = nil }
         do {
-            let index = try await native.repo.synchronize(full: full) { [weak self] count in
-                Task { @MainActor in if self?.indexProgress != nil { self?.indexProgress = count } }
-            }
+            let index = try await native.repo.synchronize(full: full)
             guard !native.closed else { return }
             self.index = index
             native.files.publish(index)

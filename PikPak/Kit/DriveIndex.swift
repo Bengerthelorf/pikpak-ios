@@ -205,6 +205,10 @@ actor DriveRepository {
     private var generation = 0
     private var latest: [Listing: UUID] = [:]
     private var sync: Task<DriveIndex, Error>?
+    // Observe the shared worker, including cache preloads and duplicate scans.
+    // A nil count ends the activity on success, cancellation or failure.
+    private nonisolated let changes = AsyncStream<Int?>.makeStream(bufferingPolicy: .bufferingNewest(4))
+    nonisolated var indexUpdates: AsyncStream<Int?> { changes.stream }
     private var loaded = false
 
     init(client: PikPakClient, files: LocalFiles) {
@@ -250,6 +254,7 @@ actor DriveRepository {
         latest.removeAll()
         sync?.cancel()
         sync = nil
+        changes.continuation.yield(nil)
     }
 
     func clear(directoriesOnly: Bool = false) throws {
@@ -271,18 +276,30 @@ actor DriveRepository {
         if let sync { return try await sync.value }
         let previous = full ? nil : cachedIndex()?.snapshot
         let version = generation
+        let updates = changes.continuation
+        updates.yield(0)
+        let report: @Sendable (Int) -> Void = { count in
+            guard !Task.isCancelled else { return }
+            updates.yield(count)
+            progress(count)
+        }
         let work = Task {
-            defer { if self.generation == version { self.sync = nil } }
+            defer {
+                if self.generation == version {
+                    self.sync = nil
+                    updates.yield(nil)
+                }
+            }
             let result: DriveIndex
             do {
-                result = try await self.client.synchronize(previous: previous, progress: progress)
+                result = try await self.client.synchronize(previous: previous, progress: report)
             } catch {
                 try Task.checkCancellation()
                 switch error {
                 case PikError.service(_, "file_invalid_file_filters") where previous != nil:
-                    result = try await self.client.synchronize(previous: nil, progress: progress)
+                    result = try await self.client.synchronize(previous: nil, progress: report)
                 case PikError.malformed:
-                    let items = try await self.client.traverse("", progress: progress)
+                    let items = try await self.client.traverse("", progress: report)
                     let snapshot = IndexSnapshot(rows: Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) }),
                                                  cursor: nil, fullSync: .now, lastSync: .now)
                     result = try DriveIndex(snapshot)

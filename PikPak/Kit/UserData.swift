@@ -255,6 +255,7 @@ struct AccountState: Equatable, Sendable {
     var localStreamLimit: Int?
     var filesDomain: UUID?
     var liveTransfers: Bool?
+    var liveIndex: Bool?
     var transferAlerts: Bool?
 
     mutating func normalize() {

@@ -14,6 +14,8 @@ final class NativeServices {
     let disk: LocalFiles
     let transfers: TransferQueue
     private let announcements = TransferAnnouncements()
+    private let indexAnnouncements = IndexAnnouncements()
+    private var indexObserver: Task<Void, Never>?
     let reporter: ProgressReporter
     let journal: OperationJournal
     let images: ImageStorage
@@ -47,16 +49,19 @@ final class NativeServices {
     private var reindex: Task<Void, Never>?
     var resolvingURL: URL?
 
-    init(session: Session) throws {
+    init(session: Session, accounts: Accounts) throws {
         namespace = session.namespace
         username = session.username
         keys = try Keychain.read(ServiceKeys.self, key: session.serviceKey) ?? ServiceKeys()
         let disk = try LocalFiles(owner: session.owner)
         self.disk = disk
         store = AccountWriter(disk: disk)
-        let client = PikPakClient(session: session) { value in
+        let client = PikPakClient(session: session, recover: { [weak accounts] previous in
+            guard let accounts else { throw CancellationError() }
+            return try await accounts.recover(previous)
+        }, persist: { value in
             try Keychain.write(value, key: value.credentialKey)
-        }
+        })
         self.client = client
         repo = DriveRepository(client: client, files: disk)
         reporter = ProgressReporter(client: client)
@@ -68,6 +73,16 @@ final class NativeServices {
 
     func attach(_ workspace: Workspace) {
         model = workspace
+        indexObserver = Task { [weak self, updates = repo.indexUpdates] in
+            for await count in updates {
+                guard let self, !self.closed, !Task.isCancelled else { return }
+                self.model?.indexProgress = count
+                self.refreshIndexActivity()
+                if count == nil && self.transfers.activeCount == 0 && self.player.item == nil {
+                    self.endGracePeriod()
+                }
+            }
+        }
         AppBridge.setScope(namespace)
         Task {
             await streams.configure(megabytes: workspace.state.streamMegabytes)
@@ -175,9 +190,15 @@ final class NativeServices {
         try await store.save(model.snapshot())
     }
 
+    func refreshIndexActivity() {
+        guard let model, !closed else { return }
+        indexAnnouncements.update(processed: model.indexProgress, enabled: model.state.liveIndex != false)
+    }
+
     func foreground() {
         guard !closed, let model else { return }
         startForegroundServices()
+        refreshIndexActivity()
         endGracePeriod()
         checkInbox()
         announcements.update(transfers.jobs, scans: transfers.scans, preferences: model.state)
@@ -202,7 +223,7 @@ final class NativeServices {
         player.enterBackground()
         persist()
         endGracePeriod()
-        guard transfers.activeCount > 0 || player.item != nil else { return }
+        guard transfers.activeCount > 0 || player.item != nil || model?.indexProgress != nil else { return }
         backgroundID = UIApplication.shared.beginBackgroundTask(withName: "PikPak transfer and position") { [weak self] in
             Task { @MainActor in self?.endGracePeriod() }
         }
@@ -235,6 +256,9 @@ final class NativeServices {
         for task in tasks.values { task.cancel() }
         tasks.removeAll()
         announcements.close()
+        indexObserver?.cancel()
+        indexObserver = nil
+        indexAnnouncements.close()
         await repo.invalidate()
         await reporter.stop()
         await client.invalidate()
@@ -267,6 +291,10 @@ final class NativeServices {
 
     func report(_ error: Error) {
         guard !closed, !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
+        if (error as? PikError) == .signedOut {
+            model?.loginRequired = true
+            return
+        }
         if case PikError.verify(let url, let expected) = error, let accounts {
             guard resolvingURL == nil else { return }
             resolvingURL = url

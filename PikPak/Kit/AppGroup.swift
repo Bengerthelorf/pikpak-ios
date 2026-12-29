@@ -252,7 +252,12 @@ struct PendingImport: Identifiable, Codable, Sendable, Equatable {
 }
 #endif
 #if !arch(wasm32)
-/// These three aggregate values are the entire lock-screen payload.
+/// The index activity has no access to file names, paths or account IDs.
+struct IndexPulse: Codable, Hashable, Sendable {
+    let processed: Int
+}
+
+/// These three aggregate values are the entire transfer lock-screen payload.
 struct TransferPulse: Codable, Hashable, Sendable {
     var pending: Int
     var progress: Double
@@ -262,6 +267,11 @@ struct TransferPulse: Codable, Hashable, Sendable {
 
 #if os(iOS)
 import ActivityKit
+struct IndexAttributes: ActivityAttributes {
+    typealias ContentState = IndexPulse
+    let started: Date
+}
+
 struct TransferAttributes: ActivityAttributes {
     typealias ContentState = TransferPulse
 }

@@ -222,7 +222,7 @@ struct TransferRatePicker: View {
 struct SampleAbout: View {
     var body: some View {
         Section("关于") {
-            LabeledContent("PikPak", value: "0.1.0")
+            LabeledContent("PikPak", value: "0.1.2")
             Text("云端预览仅使用示例文件，所有修改会在重新加载后重置。")
                 .font(.footnote).foregroundStyle(.secondary)
         }

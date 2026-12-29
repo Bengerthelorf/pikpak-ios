@@ -92,7 +92,6 @@
 "仅在无线局域网下" = "Wi-Fi Only";
 "仅对这台设备生效。继续观看也包括云盘的最近打开。主屏幕小组件始终排除此分类。" = "Applies to this device only. Continue Watching includes Recently Opened in Drive. Home Screen widgets always exclude this category.";
 "仅收藏" = "Favorites Only";
-"仅显示任务数、进度和速度。应用在后台时，进度更新可能会延迟。" = "Only the task count, progress and speed are shown. Updates may be delayed while the app is in the background.";
 "仅显示可播放分集" = "Show Playable Episodes Only";
 "仅显示部分目录，请收起其他分支或切换到列表。" = "Some folders are hidden. Collapse other branches or switch to the list.";
 "仅演示任务进度，不会访问链接或下载实际文件。" = "This demo simulates progress without opening the link or downloading files.";
@@ -1170,7 +1169,6 @@
 "还没有离线文件" = "No offline files yet";
 "这个传输任务已移除。" = "This transfer has been removed.";
 "这些选项仅供核对。导入不会自动改变本机授权、备份位置或联网选项。请在本机分别确认。" = "Review these settings individually on this device. Importing does not grant permissions or change your backup location or network access.";
-"这是第三方客户端。登录请求直接发送至 PikPak，登录凭据由系统钥匙串保管，不保存密码。" = "This third-party client sends sign-in requests directly to PikPak. Keychain stores your session credentials. Your password isn’t saved.";
 "这里还没有文件" = "This folder is empty";
 "连接备份" = "Connect Backup";
 "连接并同步" = "Connect and Sync";
@@ -1273,3 +1271,11 @@
 "默认使用系统视频控制。开启画面处理时自动使用扩展控制。" = "Use system video controls by default. Switch to extended controls automatically when video processing is active.";
 "默认排序" = "Default Order";
 "默认画质" = "Default Quality";
+"记住密码" = "Remember Password";
+"忘记已保存的密码" = "Forget Saved Password";
+"重试登录" = "Retry Sign-In";
+"重新登录" = "Sign In Again";
+"这是第三方客户端。密码直接提交给 PikPak。开启后仅保存在本机钥匙串，登录过期时在前台尝试重新登录。" = "This is a third-party app. Your password goes directly to PikPak. If enabled, the app saves it in Keychain on this device only and tries to sign in again when the session expires while the app is active.";
+"密码只保存在本机钥匙串。忘记密码将保留当前会话，退出登录会清除密码。" = "Your password is saved in Keychain on this device only. Forgetting it keeps you signed in. Signing out removes it.";
+"在灵动岛和锁定屏幕显示索引进度" = "Show Indexing on Dynamic Island and Lock Screen";
+"索引只显示已处理的项数和用时，传输显示任务数、进度和速度。应用在后台时，更新可能会延迟。" = "Indexing shows the number of items processed and elapsed time. Transfers show the number of tasks, progress, and speed. Updates may be delayed in the background.";

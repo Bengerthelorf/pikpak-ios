@@ -7,7 +7,7 @@ struct AccountLink: View {
 
     var body: some View {
         if model.example {
-            Button("登录 PikPak") { accounts.loginPresented = true }
+            Button("登录 PikPak") { accounts.presentLogin() }
             Button("退出示例") { Task { await accounts.closeWorkspace() } }
         } else {
             NavigationLink("管理账号") { AccountScreen(model: model) }
@@ -43,7 +43,7 @@ struct AccountScreen: View {
                         Button("退出登录", role: .destructive) { removing = account }
                     }
                 }
-                Button("添加账号", systemImage: "person.badge.plus") { accounts.loginPresented = true }
+                Button("添加账号", systemImage: "person.badge.plus") { accounts.presentLogin() }
             }
             if let info = model.account {
                 Section("当前账号") {
@@ -64,6 +64,31 @@ struct AccountScreen: View {
                 }
             }
             if let active {
+                Section {
+                    Button {
+                        Task { await accounts.retryLogin() }
+                    } label: {
+                        HStack {
+                            Label("重试登录", systemImage: "arrow.clockwise")
+                            if accounts.retryingLogin { Spacer(); ProgressView() }
+                        }
+                    }
+                    if accounts.hasSavedPassword {
+                        Button("忘记已保存的密码", role: .destructive) {
+                            do { try accounts.forgetPassword() }
+                            catch { accounts.error = error.localizedDescription }
+                        }
+                    } else {
+                        Button("记住密码", systemImage: "key") {
+                            accounts.presentLogin(for: active, remember: true)
+                        }
+                    }
+                } header: {
+                    Text("登录")
+                } footer: {
+                    Text("密码只保存在本机钥匙串。忘记密码将保留当前会话，退出登录会清除密码。")
+                }
+                .disabled(accounts.retryingLogin)
                 Section {
                     Button("退出登录", role: .destructive) { removing = active }
                 } footer: {

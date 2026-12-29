@@ -23,11 +23,17 @@ enum Keychain {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    static func write<T: Encodable>(_ value: T, key: String) throws {
+    static func contains(_ key: String) -> Bool {
+        SecItemCopyMatching(query(key) as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func write<T: Encodable>(_ value: T, key: String, whenUnlocked: Bool = false) throws {
         let query = query(key)
         let data = try JSONEncoder().encode(value)
+        let accessibility = whenUnlocked ? kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+                                         : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let fields = [kSecValueData as String: data as Any,
-                      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as Any]
+                      kSecAttrAccessible as String: accessibility as Any]
         var result = SecItemUpdate(query as CFDictionary, fields as CFDictionary)
         if result == errSecItemNotFound {
             result = SecItemAdd(query.merging(fields) { _, new in new } as CFDictionary, nil)

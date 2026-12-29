@@ -23,7 +23,7 @@ struct ApplicationRoot: View {
                 MainTabs(model: workspace)
                     .id(ObjectIdentifier(workspace))
             } else {
-                WelcomeScreen(login: { accounts.loginPresented = true }) { accounts.explore() }
+                WelcomeScreen(login: { accounts.presentLogin() }) { accounts.explore() }
             }
         }
         .environmentObject(accounts)
@@ -77,6 +77,8 @@ struct LoginScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var username = ""
     @State private var password = ""
+    @State private var remember = false
+    @State private var initialized = false
     @State private var failure: String?
     @State private var attempt: Task<Void, Never>?
     @FocusState private var focus: Field?
@@ -89,20 +91,23 @@ struct LoginScreen: View {
                     TextField("邮箱或手机号", text: $username)
                         .keyboardType(.emailAddress).textContentType(.username)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .disabled(accounts.loginAccount != nil)
                         .focused($focus, equals: .account).submitLabel(.next)
                         .onSubmit { focus = .password }
                     SecureField("密码", text: $password)
                         .textContentType(.password).focused($focus, equals: .password)
                         .submitLabel(.go).onSubmit { signIn() }
+                    Toggle("记住密码", isOn: $remember)
                 } footer: {
-                    Text("这是第三方客户端。登录请求直接发送至 PikPak，登录凭据由系统钥匙串保管，不保存密码。")
+                    Text("这是第三方客户端。密码直接提交给 PikPak。开启后仅保存在本机钥匙串，登录过期时在前台尝试重新登录。")
                 }
+                .disabled(accounts.transitioning)
                 Section {
                     Button(action: signIn) {
                         HStack {
                             Spacer()
                             if accounts.transitioning { ProgressView() }
-                            Text("登录")
+                            if failure != nil { Text("重试登录") } else { Text("登录") }
                             Spacer()
                         }
                     }.disabled(!canSubmit)
@@ -124,7 +129,16 @@ struct LoginScreen: View {
                     Link("PikPak 官网", destination: URL(string: "https://mypikpak.com/")!)
                 }
             }
-            .navigationTitle("登录 PikPak")
+            .navigationTitle(accounts.loginAccount == nil ? L("登录 PikPak") : L("重新登录"))
+            .onAppear {
+                guard !initialized else { return }
+                initialized = true
+                remember = accounts.rememberOnLogin
+                if let account = accounts.loginAccount {
+                    username = account.username
+                    focus = .password
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { attempt?.cancel(); dismiss() } }
             }
@@ -141,11 +155,14 @@ struct LoginScreen: View {
         failure = nil
         attempt = Task {
             do {
-                try await accounts.signIn(username: username, password: password)
+                try await accounts.signIn(username: username, password: password, remember: remember)
                 password = ""
                 dismiss()
             } catch is CancellationError { }
-            catch { failure = error.localizedDescription; password = "" }
+            catch {
+                failure = error.localizedDescription
+                if (error as? PikError) == .credentials { password = ""; focus = .password }
+            }
         }
     }
 }

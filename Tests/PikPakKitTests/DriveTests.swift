@@ -179,3 +179,49 @@ extension DriveTests {
         #expect(time.duration(to: clock.now) < .seconds(3))
     }
 }
+
+extension DriveTests {
+    @Test(.timeLimit(.minutes(1)))
+    func indexActivityOnlyReportsCountsAndAlwaysCloses() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try LocalFiles(owner: "local", container: root)
+        let (client, _) = fixtureClient([
+            HTTPReply(["files":[["id":"a","name":"private","parent_id":""]],"sync_time":"2026-06-10T00:00:00Z","next_page_token":"page"]),
+            HTTPReply(["files":[["id":"b","name":"second","parent_id":""]],"sync_time":"2026-06-10T00:01:00Z"]),
+            HTTPReply([:], status: 500)
+        ])
+        let repo = DriveRepository(client: client, files: storage)
+        var updates = repo.indexUpdates.makeAsyncIterator()
+        _ = try await repo.synchronize()
+        for wanted in [0, 1, 2, nil] as [Int?] {
+            let count = await updates.next()
+            #expect(count == .some(wanted))
+        }
+        await #expect(throws: PikError.service(500, "")) { try await repo.synchronize() }
+        #expect(await updates.next() == .some(0))
+        #expect(await updates.next() == .some(nil))
+        #expect(try JSON.wrap(IndexPulse(processed: 2)) == ["processed": 2])
+    }
+}
+
+extension DriveTests {
+    @Test(.timeLimit(.minutes(1)))
+    func indexActivityStopsWhenAccountCloses() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let storage = try LocalFiles(owner: "local", container: root)
+        let http = Fixture { _, _ in
+            try await Task.sleep(for: .seconds(5))
+            return HTTPReply(["files": [], "sync_time":"2026-06-10T00:00:00Z"])
+        }
+        let client = PikPakClient(session: sampleSession(), http: http)
+        let repo = DriveRepository(client: client, files: storage)
+        var updates = repo.indexUpdates.makeAsyncIterator()
+        let scan = Task { try await repo.synchronize() }
+        #expect(await updates.next() == .some(0))
+        await repo.invalidate()
+        #expect(await updates.next() == .some(nil))
+        await #expect(throws: CancellationError.self) { try await scan.value }
+    }
+}

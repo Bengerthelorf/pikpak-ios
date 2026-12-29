@@ -191,6 +191,7 @@ private struct WorkspacePresentation: ViewModifier {
 private struct WorkspaceAlerts: ViewModifier {
     @ObservedObject var model: Workspace
     let onSheet: Bool
+    @EnvironmentObject private var accounts: Accounts
     private var active: Bool { (model.presented != nil) == onSheet && !model.showingPlayer }
     func body(content: Content) -> some View {
         content
@@ -205,7 +206,16 @@ private struct WorkspaceAlerts: ViewModifier {
                         }
                 }
             }
-            .alert(L("无法完成操作"), isPresented: Binding(get: { active && model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            .alert("登录已过期，请重新登录。", isPresented: Binding(get: {
+                active && model.loginRequired && !accounts.loginPresented && !accounts.locked
+            }, set: { if !$0 { model.loginRequired = false } })) {
+                Button("重试登录") {
+                    if !accounts.hasSavedPassword { model.presented = nil }
+                    Task { await accounts.retryLogin() }
+                }
+                Button("取消", role: .cancel) {}
+            }
+            .alert(L("无法完成操作"), isPresented: Binding(get: { active && !model.loginRequired && model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 Button("好") {}
             } message: { Text(model.error ?? "") }
             .confirmationDialog(model.confirmation?.title ?? "",

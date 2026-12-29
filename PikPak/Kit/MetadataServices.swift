@@ -71,6 +71,8 @@ struct MetadataServices: Sendable {
         if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let reply = try await http.isolated(request, limit: 4 << 20)
+        // A provider credential failure does not expire the PikPak account.
+        if reply.status == 401 { throw PikError.service(401, "") }
         let result = try reply.checkedJSON()
         try Task.checkCancellation()
         return result

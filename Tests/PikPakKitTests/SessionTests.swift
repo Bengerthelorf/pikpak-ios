@@ -141,3 +141,101 @@ struct SessionTests {
         #expect(requests[1].url?.absoluteString.contains("a%2Bb") == true)
     }
 }
+
+private actor AccountRecoveryProbe {
+    private(set) var attempts = 0
+
+    func recovered(_ old: Session) async throws -> Session {
+        attempts += 1
+        try await Task.sleep(for: .milliseconds(25))
+        var new = old
+        new.access = "reauthenticated"
+        new.refresh = "next-token"
+        new.expires = Date().addingTimeInterval(3600)
+        return new
+    }
+}
+
+extension SessionTests {
+    @Test func concurrentExpirySharesOneSavedLogin() async throws {
+        let probe = AccountRecoveryProbe()
+        let http = Fixture { request, _ in
+            if request.url?.path == "/v1/auth/token" { return HTTPReply([:], status: 401) }
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer reauthenticated")
+            #expect(request.body["password"] == .null)
+            return HTTPReply(["files": []])
+        }
+        let client = PikPakClient(session: sampleSession(expired: true), http: http, recover: {
+            try await probe.recovered($0)
+        }, persist: { value in
+            #expect(value.refresh == "next-token")
+            #expect(value.subject == "alice")
+        })
+        try await withThrowingTaskGroup(of: Void.self) { tasks in
+            for _ in 0..<12 { tasks.addTask { _ = try await client.api("drive/v1/files") } }
+            try await tasks.waitForAll()
+        }
+        #expect(await probe.attempts == 1)
+        #expect(await http.requests.count == 13)
+    }
+
+    @Test func temporaryNetworkFailuresNeverUseStoredPasswords() async throws {
+        let server = Fixture { _, _ in throw URLError(.timedOut) }
+        let client = PikPakClient(session: sampleSession(expired: true), http: server, recover: { _ in
+            Issue.record("A transient failure cannot initiate password sign-in")
+            throw PikError.denied
+        })
+        await #expect(throws: URLError.self) { try await client.api("drive/v1/about") }
+        #expect(await server.requests.count == 1)
+    }
+
+    @Test func rejectedRefreshAndRepeated401CannotLoop() async throws {
+        let probe = AccountRecoveryProbe()
+        let server = Fixture { _, _ in HTTPReply([:], status: 401) }
+        let client = PikPakClient(session: sampleSession(), http: server, recover: {
+            try await probe.recovered($0)
+        })
+        await #expect(throws: PikError.signedOut) { try await client.api("drive/v1/files") }
+        #expect(await probe.attempts == 1)
+        #expect(await server.requests.count == 3)
+        try await client.retryLogin()
+        #expect(await probe.attempts == 2)
+    }
+
+    @Test func newTokenRejectedThenSavedLoginSucceeds() async throws {
+        let http = Fixture(replies: [HTTPReply([:], status: 401),
+            HTTPReply(["access_token":"refreshed","expires_in":3600]),
+            HTTPReply([:], status: 401), HTTPReply(["files":[]])])
+        let probe = AccountRecoveryProbe()
+        let client = PikPakClient(session: sampleSession(), http: http, recover: {
+            try await probe.recovered($0)
+        })
+        _ = try await client.api("drive/v1/files")
+        #expect(await probe.attempts == 1)
+        #expect(await http.requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer reauthenticated")
+    }
+
+    @Test func recoveryNeverAdoptsAnotherAccountOrASignedOutClient() async throws {
+        let client = PikPakClient(session: sampleSession(), recover: { _ in sampleSession("bob") },
+                                  persist: { _ in Issue.record("Saved a different identity") })
+        await #expect(throws: PikError.ownerChanged) { try await client.retryLogin() }
+        let probe = AccountRecoveryProbe()
+        let old = PikPakClient(session: sampleSession(), recover: { try await probe.recovered($0) },
+                               persist: { _ in Issue.record("Saved a removed account") })
+        let task = Task { try await old.retryLogin() }
+        while await probe.attempts == 0 { await Task.yield() }
+        await old.invalidate()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        await #expect(throws: PikError.ownerChanged) { try await old.retryLogin() }
+    }
+}
+
+extension SessionTests {
+    @Test func provider401DoesNotAskForPikPakLogin() async throws {
+        let server = Fixture(replies: [HTTPReply([:], status: 401), HTTPReply([:], status: 401)])
+        let services = MetadataServices(keys: ServiceKeys(), language: "en", http: server, appTMDB: "example")
+        let comments = try CommentService(keys: ServiceKeys(appID: "example", appSecret: "example"), http: server)
+        await #expect(throws: PikError.service(401, "")) { try await services.tmdb("configuration") }
+        await #expect(throws: PikError.service(401, "")) { try await comments.search("sample") }
+    }
+}

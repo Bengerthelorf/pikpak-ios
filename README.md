@@ -9,7 +9,7 @@
 1. 推荐使用带 iOS 26 SDK 的 Xcode 26 或更新版本。工程使用 Xcode 16 引入的同步文件夹和 Swift 6 工具链，Swift 语言模式为 5。先让 Xcode 解析锁定的 SwiftSoup 2.15.1。此依赖仅用于解析资料源返回的文档。
 2. 选择一台 iOS 18 或更新系统的模拟器，按 **⌘R**。首次启动可选“体验示例空间”，无需账号。模拟器基础流程不依赖 App Group 或本地 Go 工具链。
 3. 真机签名时将 [Config/Local.xcconfig.example](Config/Local.xcconfig.example) 复制为 `Config/Local.xcconfig`。取消所需行的注释并填写自己的 `DEVELOPMENT_TEAM` 和唯一的 `BASE_BUNDLE_ID`。该本地文件已被 Git 忽略。请在开发者账号中为应用和三个扩展使用匹配的标识符和描述文件。
-4. 登录时请输入自己的 PikPak 账号。应用使用系统密码自动填充和钥匙串，保留会话，不把登录密码写入文件。若服务要求验证，按系统认证页的提示完成。第三方服务的接口和验证策略可能变化。
+4. 登录时请输入自己的 PikPak 账号。应用支持系统密码自动填充。登录时可选择“记住密码”，已有账号可在“设置 → 管理账号”开启并重新验证。开启后仅在本机解锁时可访问保存的密码。会话刷新失效时，应用会在前台尝试重新登录一次。可在“管理账号”重试登录或忘记密码。若服务要求验证，按系统认证页的提示完成。第三方服务的接口和验证策略可能变化。
 
 ### 生成未签名 IPA
 
@@ -54,7 +54,7 @@ bash Scripts/build-ipa.sh
 | --- | --- |
 | 分享到 PikPak、继续观看和常用文件夹小组件 | 主应用、PikPakWidget、PikPakShare 使用同一 App Group `group.$(BASE_BUNDLE_ID)`。配置 `APP_ENTITLEMENTS = Config/Groups.entitlements`。 |
 | 在“文件”中只读浏览 | 额外创建 `group.$(BASE_BUNDLE_ID).files`，仅分给主应用和 PikPakFiles。在这两个目标上启用 Keychain Sharing，使用 `$(AppIdentifierPrefix)$(BASE_BUNDLE_ID).files-access`。按示例启用 `MAIN_ENTITLEMENTS` 和 `PROVIDER_ENTITLEMENTS`。 |
-| 实时活动和传输提醒 | 由用户在“设置 → 下载与储存空间”单独开启。使用设备端更新，无需推送服务器。 |
+| 实时活动和传输提醒 | 在“设置 → 下载与储存空间”分别控制传输和索引实时活动。索引默认开启，灵动岛和锁定屏幕只显示项数和用时。系统须允许实时活动，且 Widget 扩展应正常签名。后台更新由系统调度。 |
 | 文件夹、相簿备份和追更 | 后台模式及任务标识已写入 Info.plist。iOS 自行决定调度时间，首次测试建议先手动运行。 |
 
 按住应用图标可直接打开云盘、最近打开或新建云下载。小组件内容需授权。按住云盘文件夹可选择“添加到小组件”，最多选择四个。开启应用锁后不再向小组件提供个人内容，已显示内容的刷新时间由 WidgetKit 控制。

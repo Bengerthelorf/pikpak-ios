@@ -53,7 +53,7 @@ struct SettingsLookup {
     /// control names, so a translated search result can be recognized in situ.
     private func labels(for page: Page) -> [String] {
         switch page {
-        case .account: return account ? [L("管理账号"), L("切换账号"), L("添加账号"), L("登录"), L("容量"), L("会员"), L("退出登录")] : []
+        case .account: return account ? [L("管理账号"), L("切换账号"), L("添加账号"), L("登录"), L("重试登录"), L("记住密码"), L("忘记已保存的密码"), L("容量"), L("会员"), L("退出登录")] : []
         case .browsing: return [L("首页与浏览"), L("启动页"), L("显示缩略图"), L("图标视图"), L("文件夹排在最前"), L("显示文件夹统计"), L("排序方式"), L("降序排列"), L("分组方式")]
         case .quotas: return [L("容量与流量"), L("显示剩余额度")] + QuotaKind.allCases.map(\.title)
         case .space: return [L("分析云盘空间"), L("重复文件"), L("云盘活动")]
@@ -82,7 +82,7 @@ struct SettingsLookup {
         case .tools: return [L("本机工具"), L("计算本地文件 GCID"), L("核对 GCID")] +
             (systemAPIs ? [L("播放本机视频")] : []) + (account ? [L("打开 ZIP 或种子文件")] : [])
         case .transfers: return [L("下载与储存空间"), L("下载限速"), L("下载速度上限"), L("离线库")] +
-            (account ? [L("实时活动"), L("传输通知")] : [])
+            (account ? [L("实时活动"), L("传输通知"), L("在灵动岛和锁定屏幕显示索引进度")] : [])
         case .folderBackup: return account ? [L("文件夹备份"), L("选取相簿"), L("自动备份相簿"), L("自动备份文件夹"), L("本机文件夹"), L("仅在接通电源时")] : []
         case .updates: return [L("追更提醒"), L("分享目录")] + (account ? [L("通知我有新文件"), L("后台任务")] : [L("关注示例分享")])
         case .cache: return account ? [L("管理缓存"), L("预载目录索引"), L("预载云盘缩略图"), L("在本机缓存图片"), L("预载海报与剧照"), L("清除访问记录"), L("重试未配对的作品")] : []
@@ -101,7 +101,7 @@ struct SettingsLookup {
     /// These aliases are for matching only. The UI shows the localized control.
     private func aliases(for page: Page) -> String {
         switch page {
-        case .account: return "account login"
+        case .account: return "account login retry password 重新登录 重新登入 重試登入 記住密碼"
         case .browsing: return "首页 首頁 startup thumbnail folder stats sort order"
         case .quotas: return "剩余额度 流量 配额 配額 quota storage remaining allowance"
         case .space: return "热力图 熱力圖 重複檔案 duplicates heatmap disk usage"
@@ -116,7 +116,8 @@ struct SettingsLookup {
         case .captions: return "字幕 彈幕 subtitles captions encoding danmaku opacity"
         case .comments: return "dandanplay 彈幕服務"
         case .tools: return account ? "torrent GCID MP4 MOV M4V" : (systemAPIs ? "GCID MP4 MOV M4V" : "GCID")
-        case .transfers: return "下载 下載 傳輸 speed limit download offline"
+        case .transfers: return "下载 下載 傳輸 speed limit download offline" +
+            (account ? " 灵动岛 動態島 靈動島 索引 Dynamic Island Live Activity" : "")
         case .folderBackup: return "相册 相冊 相簿 照片 备份 album photos backup"
         case .updates: return "追更 follow"
         case .cache: return "索引 清理 缓存 快取 index cache preload"

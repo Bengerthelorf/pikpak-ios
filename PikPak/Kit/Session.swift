@@ -141,22 +141,27 @@ enum SignIn {
 /// concurrent callers, and invalidation cancels it before any further save.
 actor PikPakClient {
     typealias Persistence = @Sendable (Session) throws -> Void
+    typealias Recovery = @Sendable (Session) async throws -> Session
     nonisolated let owner: String
     nonisolated let hasSubject: Bool
     nonisolated let http: any HTTPTransport
     private var session: Session
     private var active = true
     private let persist: Persistence
+    private let recover: Recovery?
+    private var lastRecovery = Date.distantPast
     private var renewal: Task<Void, Error>?
     private var verification: Task<Void, Error>?
     private var verifiedAction: String?
 
-    init(session: Session, http: any HTTPTransport = HTTPClient.shared, persist: @escaping Persistence = { _ in }) {
+    init(session: Session, http: any HTTPTransport = HTTPClient.shared,
+         recover: Recovery? = nil, persist: @escaping Persistence = { _ in }) {
         self.owner = session.owner
         self.hasSubject = !session.subject.isEmpty
         self.session = session
         self.http = http
         self.persist = persist
+        self.recover = recover
     }
 
     func filesGrant(domain: UUID) async throws -> FilesGrant {
@@ -189,21 +194,46 @@ actor PikPakClient {
         try Task.checkCancellation()
     }
 
-    private func refresh(rejected: String? = nil) async throws {
+    /// User-initiated recovery shares the same in-flight request as automatic
+    /// recovery. No caller receives the password or a client for another user.
+    func retryLogin() async throws {
+        try await refresh(rejected: session.access, passwordOnly: true, manual: true)
+    }
+
+    private func refresh(rejected: String? = nil, passwordOnly: Bool = false, manual: Bool = false) async throws {
         try checkActive()
         if let renewal { return try await renewal.value }
         if let rejected {
             guard session.access == rejected else { return }
         } else if session.expires.timeIntervalSinceNow > 60 { return }
-        guard !session.refresh.isEmpty else { throw PikError.signedOut }
         let task = Task {
             defer { self.renewal = nil }
-            let updated = try await SignIn.renew(self.session, http: self.http)
+            let original = self.session
+            let updated: Session
+            do {
+                guard !passwordOnly, !original.refresh.isEmpty else { throw PikError.signedOut }
+                updated = try await SignIn.renew(original, http: self.http)
+            } catch PikError.signedOut {
+                try self.checkActive()
+                guard let recover = self.recover, manual || self.lastRecovery.timeIntervalSinceNow < -60
+                else { throw PikError.signedOut }
+                self.lastRecovery = .now
+                let fresh = try await recover(original)
+                try self.checkActive()
+                guard fresh.owner == self.owner, fresh.username == original.username,
+                      fresh.deviceID == original.deviceID else { throw PikError.ownerChanged }
+                try self.persist(fresh)
+                self.session = fresh
+                self.verifiedAction = nil
+                return
+            }
             try self.checkActive()
-            self.session.access = updated.access
-            self.session.refresh = updated.refresh
-            self.session.expires = updated.expires
-            try self.persist(self.session)
+            var next = self.session
+            next.access = updated.access
+            next.refresh = updated.refresh
+            next.expires = updated.expires
+            try self.persist(next)
+            self.session = next
         }
         renewal = task
         try await task.value
@@ -222,6 +252,7 @@ actor PikPakClient {
             defer { self.verification = nil }
             let updated = try await SignIn.verifyAction(action, session: self.session, http: self.http)
             try self.checkActive()
+            guard self.session.access == updated.access else { return }
             self.session.verification = updated.verification
             self.session.verificationExpires = updated.verificationExpires
             self.verifiedAction = action
@@ -237,8 +268,14 @@ actor PikPakClient {
         var request = try URLRequest(https: base.appendingPathComponent(path), method: method, query: query, json: body)
         let action = method + ":/" + path
         try await refresh()
-        try await validate(action)
+        let validating = session.access
+        do { try await validate(action) }
+        catch PikError.signedOut {
+            try await refresh(rejected: validating)
+            try await validate(action)
+        }
         var retriedAccess = false
+        var retriedLogin = false
         var retriedVerification = false
         while true {
             try checkActive()
@@ -257,9 +294,15 @@ actor PikPakClient {
             try checkActive()
             let failure = response.succeeded ? JSON.null : response.json
             let denied = ["error", "error_code"].contains { failure[$0].text.uppercased() == "UNAUTHENTICATED" }
-            if (response.status == 401 || denied) && !retriedAccess {
-                retriedAccess = true
-                try await refresh(rejected: credentials.access)
+            if response.status == 401 || denied {
+                if !retriedAccess {
+                    retriedAccess = true
+                    try await refresh(rejected: credentials.access)
+                } else if !retriedLogin && recover != nil {
+                    retriedLogin = true
+                    try await refresh(rejected: credentials.access, passwordOnly: true)
+                } else { throw PikError.signedOut }
+                try await validate(action)
                 continue
             }
             let needsVerification = ["error", "reason", "error_description"].contains {
