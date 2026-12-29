@@ -19,13 +19,31 @@
 bash Scripts/build-ipa.sh
 ```
 
-也可以在 GitHub 仓库的 **Actions → Unsigned iOS IPA → Run workflow** 选择分支并手动运行。工作流使用 GitHub 的 macOS 构建机，仅在校验通过后上传 `PikPak-unsigned` 构建产物，保留七天。下载并解压外层 ZIP 即可得到 IPA 和校验文件。私有仓库可能消耗 Actions 额度。推送代码不会自动触发这项工作流。
+在 GitHub 仓库的 **Actions → Unsigned iOS IPA → Run workflow** 可以手动构建。工作流使用 GitHub 的 macOS 构建机，编入 31 个本机影片来源、Gfriends 和三份 JSON 规则，校验后上传 `PikPak-unsigned` 构建产物，保留七天。推送代码不会自动构建。
+
+- 留空 `age_recipient` 会生成可直接解压取得的未签名 IPA，适合公开分发。TMDB 凭据由使用者在 App 中填写。
+- 要随包提供自己的 TMDB 凭据，请按下方步骤指定接收公钥。GitHub 上只保留加密的 IPA 和校验文件。
 
 默认选择 `macos-26-intel`。遇到 GitHub 长时间无法分配构建机，可手动切换到 `macos-26`。两种构建机都编译 arm64 真机程序。首次成功打包的记录见 [GitHub Actions](https://github.com/Bengerthelorf/pikpak-ios/actions/runs/52524564559)。
 
 本机构建的输出在 `build/Unsigned/`。在输出目录或下载解压后的目录内执行 `shasum -a 256 -c PikPak-unsigned.ipa.sha256` 检查文件完整性。用 `python3 Scripts/verify-ipa.py /path/to/PikPak-unsigned.ipa` 可在工程根目录重新检查真机架构、三个扩展、签名状态和必要资源。
 
 这是面向 iPhone 和 iPad 的 Release 包。普通设备安装前须给主应用和内嵌扩展分别签名，使用相匹配的标识符和描述文件。共享容器、钥匙串和“文件”访问的授权见下方说明。需要完整扩展能力时，建议先在 Xcode 配置自己的团队和权限再构建。云端示例、模拟器和源码 ZIP 均不能直接生成可安装的真机程序。
+
+### 随包配置 TMDB
+
+公开仓库的 Actions 产物可由他人下载。**解密后的 IPA 内含可提取的应用凭据，仅供本人保管。** 请勿把令牌、接收私钥或带凭据的 IPA 提交到仓库、附到公开发布页或写入工单。
+
+1. 在仓库的 Settings → Secrets and variables → Actions 添加 `TMDB_API_READ_TOKEN`，填写 TMDB 读取令牌或 v3 API 密钥。
+2. 在本机安装 [age](https://github.com/FiloSottile/age)，运行 `age-keygen -o pikpak.agekey`。保存好私钥，将 `age-keygen -y pikpak.agekey` 打印的 **公钥** 填入工作流的 `age_recipient`。只接受以 `age1` 开头的接收公钥。此构建方式由个人仓库所有者在 `main` 上手动发起。
+3. 下载构建产物并解压。在解压目录执行以下命令，将私钥路径换成本机保存的位置。
+
+```sh
+age -d -i /path/to/pikpak.agekey -o PikPak-unsigned.ipa PikPak-unsigned.ipa.age
+shasum -a 256 -c PikPak-unsigned.ipa.sha256
+```
+
+登录后进入“设置 → 影视库目录 → 资料来源”。TMDB 凭据栏留空时使用应用内置值，个人凭据优先。关闭“启用 TMDB”可以停止请求。内置凭据不会写入个人同步记录。GitHub Secret 变更后需重新构建才能更新包内凭据。
 
 ### 原生试用与 Xcode 画布
 
@@ -50,15 +68,17 @@ bash Scripts/build-ipa.sh
 
 “文件”中只读显示未隐藏的目录及不超过 32 MiB 的文件。发布需用户在“设置 → 系统文件访问”中确认，并在“文件”App 的浏览位置中启用。授权到期后打开主应用刷新。启用应用锁、切换账号或退出登录时撤销访问。已被其他 App 保存的副本仍然存在。
 
-### 可选的内置资料源
+### 本机资料来源
 
-默认构建可以使用已配置的 TMDB、远端资料服务和本地 JSON 规则。需要 Android 版的内置 Go 来源时，在 Mac 上准备 Go 1.27.4 或更高版本和完整 Xcode，在工程根目录执行以下命令后重新打开工程。
+GitHub 的 IPA 工作流自动编入 Go 来源。直接打开 Xcode 工程时，可独立使用个人 TMDB 凭据、远端资料服务和本地 JSON 规则。要在本机编入 Go 来源，请准备 Go 1.27.4 或更高版本和完整 Xcode，在工程根目录执行以下命令后重新打开工程。
 
 ```sh
 python3 OptionalProviders/prepare.py
 ```
 
-脚本验证锁定的模块，构建 iOS 和模拟器静态库，并写入本机的 `Config/Providers.xcconfig` 和相关许可。宿主机验证可用 `python3 OptionalProviders/prepare.py --host-test`。已缓存依赖时可以追加 `--offline`。应用运行中不下载或执行新代码。没有预置个人服务令牌，第三方资料来源和受限来源需自行选择、配置并授权。
+脚本验证锁定的模块，构建 iOS 和模拟器静态库，并写入本机的 `Config/Providers.xcconfig` 和相关许可。只打包真机时可加 `--device-only`。宿主机验证可用 `python3 OptionalProviders/prepare.py --host-test`。已缓存依赖时可以追加 `--offline`。
+
+登录后在“设置 → 影视库目录 → 资料来源”打开“启用成人影片资料”，进入“本机 MetaTube”授权所需站点或 Gfriends。返回上一页点“保存”，再到对应的影视库目录添加“本机 MetaTube”并调整查询顺序。站点均需单独授权，应用运行中不会下载或执行新的来源代码。
 
 ## 用示例空间体验
 
