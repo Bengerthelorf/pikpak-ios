@@ -72,9 +72,10 @@ struct ShareCenter: View {
         #if os(iOS)
         .task(id: section) { records = []; await reload() }
         .refreshable { await reload() }
-        .confirmationDialog(section == 0 ? L("取消分享？") : L("取消关注？"),
+        .alert(section == 0 ? L("取消分享？") : L("取消关注？"),
                             isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
                             presenting: revoking) { link in
+            Button("取消", role: .cancel) {}
             Button(section == 0 ? L("取消分享") : L("取消关注"), role: .destructive) {
                 let wasMine = section == 0
                 if model.example {

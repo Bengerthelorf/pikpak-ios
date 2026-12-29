@@ -138,7 +138,13 @@ struct DriveSidebar: View {
         .listStyle(.plain)
         #endif
         .navigationTitle("位置")
+        #if os(iOS)
+        .task(id: current.id) {
+            if model.folders[current.id] == nil { await model.refresh(.folder(current), ifNeeded: true) }
+        }
+        #else
         .onAppear { if model.folders[current.id] == nil { model.load(.folder(current)) } }
+        #endif
     }
 
     private func folderButton(_ folder: CloudItem, level: Int, open: @escaping () -> Void) -> some View {

@@ -69,15 +69,16 @@ struct SyncSettings: View {
         } message: {
             Text("将包含自填的影视资料和弹幕服务凭据。不会包含 PikPak 账号密码、登录会话或设备授权。")
         }
-        .confirmationDialog("将 iOS 备份移到回收站？", isPresented: Binding(
+        .alert("将 iOS 备份移到回收站？", isPresented: Binding(
             get: { manager.removal != nil }, set: { if !$0 { manager.removal = nil } }
-        ), titleVisibility: .visible, presenting: manager.removal) { plan in
+        ), presenting: manager.removal) { plan in
             Button("移到回收站", role: .destructive) { manager.trash(plan) }
             Button("取消", role: .cancel) { manager.removal = nil }
         } message: { plan in
             Text(removalMessage(plan))
         }
-        .confirmationDialog("断开这台设备的同步？", isPresented: $disconnect, titleVisibility: .visible) {
+        .alert("断开这台设备的同步？", isPresented: $disconnect) {
+            Button("取消", role: .cancel) {}
             Button("断开同步", role: .destructive) { manager.disconnect() }
         } message: {
             Text("会移除本机保存的备份密钥，云盘中的备份将保留。下次连接加密备份需要再次输入同步密码。")

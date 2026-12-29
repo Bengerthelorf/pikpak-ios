@@ -11,8 +11,6 @@
 | 扩展依赖 | `bash Scripts/check-extensions.sh` | 分别检查共享文件集。Mac 上会使用模拟器 SDK 检查扩展入口。 |
 | 可选的 Go 来源 | `python3 OptionalProviders/prepare.py --host-test` | 核对锁定的依赖并构建宿主机静态库，不向内容提供方发送查询。详见 [可选来源](../OptionalProviders/README.md)。 |
 | Codex Cloud | 从链接打开，点“体验示例空间” | 运行主应用源目录编译出的 SwiftUI 子集，验证界面、导航、数据流和交互。使用模拟账号和本地示例数据。 |
-| 原生动画复核 | `bash Scripts/test-ios.sh --motion` | 录制临时模拟器中的两个示例流程，保存 MOV 和测试结果。iPad 可设置 `DEVICE_FAMILY=iPad`。 |
-| 原生界面复核 | `bash Scripts/test-ios.sh --visual` | 只运行十个界面测试，包含底栏、选季、播放、传输、设置、续播列表和横屏。验收时对照十四张系统截图。 |
 | macOS + Xcode | `bash Scripts/test-ios.sh` | 运行工程检查、Swift 测试、模拟器上的 XCUITest 和未签名真机 Release 编译。使用 `DEVICE_FAMILY=iPad` 再跑一轮。报告和附件位于 `build/Acceptance/`。 |
 | 已签名真机 | 依照下面的检查表 | 确认原生渲染、设备授权、后台工作、跨应用扩展和真实服务。 |
 

@@ -148,7 +148,8 @@ private struct LibrarySources: View {
                 }
             }
         }
-        .confirmationDialog("从影视库移除目录？", isPresented: $asking, presenting: remove) { item in
+        .alert("从影视库移除目录？", isPresented: $asking, presenting: remove) { item in
+            Button("取消", role: .cancel) {}
             Button("移除目录", role: .destructive) {
                 model.removeLibrary(item)
             }
@@ -164,6 +165,7 @@ private struct FolderMetadataSettings: View {
     let folder: CloudItem
     @State private var draft = FolderPolicy()
     @State private var exclude = false
+    @State private var initialized = false
     @Environment(\.dismiss) private var dismiss
     private var adult: Bool { model.native?.keys.adultEnabled == true }
     var body: some View {
@@ -205,7 +207,11 @@ private struct FolderMetadataSettings: View {
             }
         }
         .navigationTitle(folder.name)
-        .onAppear { draft = model.state.library.policies[folder.id] ?? FolderPolicy() }
+        .onAppear {
+            guard !initialized else { return }
+            draft = model.state.library.policies[folder.id] ?? FolderPolicy()
+            initialized = true
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { EditButton() }
             ToolbarItem(placement: .confirmationAction) {
@@ -219,7 +225,7 @@ private struct FolderMetadataSettings: View {
         }
         .sheet(isPresented: $exclude) {
             NavigationStack {
-                DriveChooser(model: model, start: folder, filter: .folders, blocked: [folder.id]) { excluded in
+                DriveChooser(model: model, start: folder, filter: .subfolder(of: folder.id), blocked: draft.excluded) { excluded in
                     draft.excluded.insert(excluded.id)
                     exclude = false
                 }

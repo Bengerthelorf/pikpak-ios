@@ -7,21 +7,21 @@ import ImageIO
 actor ImageStorage {
     private var disk: BoundedDisk
     private let memory = NSCache<NSString, UIImage>()
-    private var work = [String: Task<UIImage, Error>]()
+    private let work = SharedWork<String, UIImage>(limit: 3)
     private var generation = 0
     private var protectedEndpoint: URL?
     private var token = ""
 
-    func configure(_ keys: ServiceKeys) {
+    func configure(_ keys: ServiceKeys) async {
         let endpoint = keys.adultEnabled ? MetadataServices.resource(keys.metaTube) : nil
         let credential = keys.adultEnabled ? keys.metaTubeToken : ""
-        if endpoint != protectedEndpoint || credential != token { resetMemory() }
+        if endpoint != protectedEndpoint || credential != token { await resetMemory() }
         protectedEndpoint = endpoint
         token = credential
     }
 
-    func setLimits(_ limits: PreviewLimits) {
-        if limits.enabled != disk.limits.enabled { resetMemory() }
+    func setLimits(_ limits: PreviewLimits) async {
+        if limits.enabled != disk.limits.enabled { await resetMemory() }
         disk.configure(limits)
     }
 
@@ -35,40 +35,43 @@ actor ImageStorage {
         let hash = Digest.sha256(Data(url.absoluteString.utf8)).hex
         let key = hash + "-\(pixels)"
         if let value = memory.object(forKey: key as NSString) { return value }
-        if let active = work[key] { return try await active.value }
         let version = generation
-        let task = Task<UIImage, Error> {
-            var data = self.disk.load(hash)
-            var value = data.flatMap { Self.decode($0, pixels: pixels) }
-            if value == nil {
-                var request = URLRequest(url: url)
-                let reply: HTTPReply
-                if let base = self.protectedEndpoint, !self.token.isEmpty, url.host == base.host, url.port == base.port,
-                   url.path.hasPrefix(base.appendingPathComponent("v1/images/primary/").path + "/"),
-                   url.query == nil, url.fragment == nil {
-                    request.setValue("Bearer " + self.token, forHTTPHeaderField: "Authorization")
-                    reply = try await HTTPClient.shared.isolated(request, limit: 12 << 20)
-                } else {
-                    reply = try await HTTPClient.shared.isolated(request, limit: 12 << 20)
-                }
-                try Task.checkCancellation()
-                guard reply.succeeded else { throw PikError.unavailable }
-                data = reply.data
-                value = Self.decode(reply.data, pixels: pixels)
-                if value != nil, version == self.generation {
-                    try? self.disk.store(reply.data, key: hash)
-                }
-            }
-            guard let value else { throw PikError.malformed }
-            if version == self.generation {
-                let cost = value.cgImage.map { $0.bytesPerRow * $0.height } ?? data?.count ?? 0
-                self.memory.setObject(value, forKey: key as NSString, cost: cost)
-            }
-            return value
+        return try await work.value(for: "\(version)-\(key)") {
+            try await self.load(url, pixels: pixels, version: version, key: key, hash: hash)
         }
-        work[key] = task
-        defer { if version == generation { work[key] = nil } }
-        return try await task.value
+    }
+
+    private func load(_ url: URL, pixels: Int, version: Int, key: String, hash: String) async throws -> UIImage {
+        try Task.checkCancellation()
+        guard version == generation else { throw CancellationError() }
+        if let value = memory.object(forKey: key as NSString) { return value }
+        var data = self.disk.load(hash)
+        var value = data.flatMap { Self.decode($0, pixels: pixels) }
+        if value == nil {
+            var request = URLRequest(url: url)
+            let reply: HTTPReply
+            if let base = self.protectedEndpoint, !self.token.isEmpty, url.host == base.host, url.port == base.port,
+               url.path.hasPrefix(base.appendingPathComponent("v1/images/primary/").path + "/"),
+               url.query == nil, url.fragment == nil {
+                request.setValue("Bearer " + self.token, forHTTPHeaderField: "Authorization")
+            }
+            reply = try await HTTPClient.shared.isolated(request, limit: 12 << 20)
+            try Task.checkCancellation()
+            guard reply.succeeded else { throw PikError.unavailable }
+            data = reply.data
+            value = Self.decode(reply.data, pixels: pixels)
+            if value != nil, version == self.generation {
+                try? self.disk.store(reply.data, key: hash)
+            }
+        }
+        try Task.checkCancellation()
+        guard version == generation else { throw CancellationError() }
+        guard let value else { throw PikError.malformed }
+        if version == self.generation {
+            let cost = value.cgImage.map { $0.bytesPerRow * $0.height } ?? data?.count ?? 0
+            self.memory.setObject(value, forKey: key as NSString, cost: cost)
+        }
+        return value
     }
 
     private static func decode(_ data: Data, pixels: Int) -> UIImage? {
@@ -91,15 +94,14 @@ actor ImageStorage {
         } catch { return false }
     }
 
-    private func resetMemory() {
+    private func resetMemory() async {
         generation &+= 1
-        for task in work.values { task.cancel() }
-        work.removeAll()
         memory.removeAllObjects()
+        await work.cancelAll()
     }
 
-    func clear() throws {
-        resetMemory()
+    func clear() async throws {
+        await resetMemory()
         try disk.clear()
     }
 }
@@ -136,6 +138,8 @@ struct CachedImage: View {
             .task(id: url) {
                 guard let storage else { return }
                 do {
+                    if loadedURL == url, image != nil { return }
+                    try await Task.sleep(for: .milliseconds(65))
                     let value = try await storage.image(url, pixels: pixels)
                     try Task.checkCancellation()
                     image = value

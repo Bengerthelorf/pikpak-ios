@@ -19,6 +19,7 @@ struct DrivePage: View {
     let place: Place
     @State private var tabID: UUID?
     #if os(iOS)
+    @State private var snapshot: DirectoryRows?
     @State private var anchor: String?
     @State private var visibleRows = VisibleFileRows()
     #elseif arch(wasm32)
@@ -45,7 +46,9 @@ struct DrivePage: View {
     }
 
     private var loadingRoot: Bool {
-        #if arch(wasm32)
+        #if os(iOS)
+        snapshot?.request.listing != destination.listing || snapshot == nil
+        #elseif arch(wasm32)
         root && !rootReady
         #else
         false
@@ -71,7 +74,6 @@ struct DrivePage: View {
         location = search.scope != .cloud && search.location.id != place.folder?.id && place.folder != nil ? search.location : nil
         if !query.isEmpty { searchVisible = true }
         if !searching { scope = .directory }
-        if let location { model.load(.folder(location.item)) }
         selected = []
         selecting = false
     }
@@ -111,7 +113,6 @@ struct DrivePage: View {
             searchVisible = !saved.term.isEmpty
             selected.removeAll()
             selecting = false
-            if let location { model.load(.folder(location.item)) }
             #if os(iOS)
             anchor = model.firstVisible
             if usingIndex, model.index == nil { model.ensureIndex() }
@@ -124,6 +125,36 @@ struct DrivePage: View {
         }
     }
 
+    #if os(iOS)
+    private var destination: Place { location.map { Place.folder($0.item) } ?? place }
+    private var displayRequest: DirectoryRows.Request {
+        DirectoryRows.Request(revision: model.rowsRevision, listing: destination.listing, filter: tabFilter,
+                              layout: DirectoryLayout(grid: model.grid, sort: model.order, descending: model.descending,
+                                                      grouping: model.grouping),
+                              foldersFirst: model.state.settings.foldersFirst, statistics: model.state.settings.browsing.folderStats)
+    }
+
+    private func prepare(_ request: DirectoryRows.Request) async {
+        guard snapshot?.request != request else { return }
+        do {
+            if !request.filter.term.isEmpty, snapshot?.request.filter.term != request.filter.term {
+                try await Task.sleep(for: .milliseconds(140))
+            }
+            try Task.checkCancellation()
+            guard request == displayRequest else { return }
+            let next = try await DirectoryRows.prepare(request, items: usingIndex ? [] : model.rows(destination),
+                                                       index: model.index, annotations: model.state.annotations)
+            try Task.checkCancellation()
+            if displayRequest == request { snapshot = next }
+        } catch is CancellationError { }
+        catch { if !Task.isCancelled { model.native?.report(error) } }
+    }
+
+    private var files: [CloudItem] {
+        guard let snapshot, snapshot.request.listing == destination.listing else { return [] }
+        return snapshot.files
+    }
+    #else
     private var files: [CloudItem] {
         let term = query.trimmed
         let base: [CloudItem]
@@ -145,6 +176,8 @@ struct DrivePage: View {
         return model.order.sorted(list, descending: model.descending, foldersFirst: foldersFirst, index: model.state.settings.browsing.folderStats ? model.index : nil)
     }
 
+    #endif
+
     var body: some View {
         let files = self.files
         driveContent(files)
@@ -163,7 +196,16 @@ struct DrivePage: View {
             if !Task.isCancelled { rootReady = true }
         }
         #endif
+        #if os(iOS)
+        .onAppear { restoreTab() }
+        .task(id: destination) {
+            if model.example { model.load(destination) }
+            else { await model.refresh(destination, ifNeeded: true) }
+        }
+        .task(id: displayRequest) { await prepare(displayRequest) }
+        #else
         .onAppear { model.load(place); restoreTab() }
+        #endif
         .onChange(of: model.driveTabs.active) { _, _ in restoreTab() }
         .onChange(of: tabFilter) { _, value in
             if isCurrentFolder && tabID == model.driveTabs.active { model.currentFilter = value }
@@ -395,7 +437,11 @@ struct DrivePage: View {
     }
 
     private func fileGrid(_ items: [CloudItem]) -> some View {
+        #if os(iOS)
+        let grouped = snapshot?.groups ?? (keys: [String](), items: [String: [CloudItem]]())
+        #else
         let grouped = model.grouping.sections(items, index: model.state.settings.browsing.folderStats ? model.index : nil)
+        #endif
         return ForEach(grouped.keys, id: \.self) { key in
             if !key.isEmpty { Text(key).font(.headline).foregroundStyle(.secondary).padding(.horizontal, 20) }
             LazyVGrid(columns: columns, spacing: 20) {
@@ -420,10 +466,11 @@ struct DrivePage: View {
         if loadingRoot { ProgressView() }
         else if files.isEmpty { emptyState }
         else {
-            let groups = model.grouping.sections(files, index: model.state.settings.browsing.folderStats ? model.index : nil)
             #if os(iOS)
-            let orderedIDs = groups.keys.flatMap { (groups.items[$0] ?? []).map(\.id) }
-            let order = Dictionary(orderedIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+            let groups = snapshot?.groups ?? (keys: [String](), items: [String: [CloudItem]]())
+            let order = snapshot?.ranks ?? [:]
+            #else
+            let groups = model.grouping.sections(files, index: model.state.settings.browsing.folderStats ? model.index : nil)
             #endif
             ForEach(groups.keys, id: \.self) { name in
                 Section {

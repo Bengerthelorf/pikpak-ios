@@ -137,7 +137,6 @@ struct BrowseSettings: View {
                 }
             }
             Section("浏览") {
-                Toggle("显示缩略图", isOn: $model.covers)
                 Toggle("图标视图", isOn: $model.grid)
                 Toggle("文件夹排在最前", isOn: $model.state.settings.foldersFirst)
                 Toggle("显示文件夹统计", isOn: $model.state.settings.browsing.folderStats)

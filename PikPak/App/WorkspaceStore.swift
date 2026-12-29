@@ -25,7 +25,6 @@ extension Workspace {
         state = value
         let preferences = value.settings
         grid = preferences.grid
-        covers = preferences.covers
         order = preferences.order
         descending = preferences.descending
         grouping = preferences.grouping
@@ -52,7 +51,6 @@ extension Workspace {
         var value = state
         value.localTabs = driveTabs.pages.count > 1 ? tabSnapshot : nil
         value.settings.grid = grid
-        value.settings.covers = covers
         value.settings.order = order
         value.settings.descending = descending
         value.settings.grouping = grouping
@@ -68,12 +66,12 @@ extension Workspace {
     }
 
     #if os(iOS)
-    func refresh(_ place: Place, silent: Bool = false) async {
+    func refresh(_ place: Place, silent: Bool = false, ifNeeded: Bool = false, onFailure: ((Error) -> Void)? = nil) async {
         guard let native, !native.closed else { return }
         let token = UUID()
         pendingLoads.insert(token)
-        loading = true
-        defer { pendingLoads.remove(token); loading = !pendingLoads.isEmpty }
+        if !loading { loading = true }
+        defer { pendingLoads.remove(token); if pendingLoads.isEmpty { loading = false } }
         do {
             if place == .recent {
                 try await loadHistory(next: false)
@@ -81,21 +79,26 @@ extension Workspace {
             }
             guard let listing = place.listing else { return }
             if case .folder(let parent) = listing, folders[parent] == nil, let cached = await native.repo.cached(listing) {
-                if folders[parent] == nil { folders[parent] = cached }
+                try Task.checkCancellation()
+                if !native.closed, folders[parent] == nil { folders[parent] = cached }
             }
-            let items = try await native.repo.list(listing)
+            let items = try await native.repo.list(listing, ifNeeded: ifNeeded)
+            try Task.checkCancellation()
             guard !native.closed else { return }
             switch listing {
             case .folder(let id):
-                folders[id] = items
-                if !silent, !id.isEmpty, let folder = place.folder {
+                if folders[id] != items { folders[id] = items }
+                if !silent, !id.isEmpty, let folder = place.folder, state.navigation.visited.first != FolderShortcut(folder) {
                     state.navigation.remember(folder)
                 }
-            case .starred: starred = items
-            case .trash: trash = items
+            case .starred: if starred != items { starred = items }
+            case .trash: if trash != items { trash = items }
             }
-        } catch {
-            if !silent { native.report(error) }
+        } catch is CancellationError { }
+        catch {
+            guard !Task.isCancelled else { return }
+            if let onFailure { onFailure(error) }
+            else if !silent { native.report(error) }
         }
     }
 

@@ -91,7 +91,8 @@ struct InboxScreen: View {
         .disabled(operation != nil)
         .interactiveDismissDisabled(operation != nil)
         .navigationTitle("待导入")
-        .confirmationDialog("丢弃这批暂存内容？", isPresented: $discard, titleVisibility: .visible) {
+        .alert("丢弃这批暂存内容？", isPresented: $discard) {
+            Button("取消", role: .cancel) {}
             Button("丢弃", role: .destructive) {
                 do {
                     if let root = AppGroup.container { try pending.discard(in: root) }

@@ -3,7 +3,7 @@ import SwiftUI
 
 @MainActor
 final class CacheWarmer: ObservableObject {
-    enum Mode: Equatable, Sendable { case directories, thumbnails, posters }
+    enum Mode: Equatable, Sendable { case directories, posters }
     @Published var mode: Mode?
     @Published var progress = 0
     @Published var count = 0
@@ -58,11 +58,6 @@ final class CacheWarmer: ObservableObject {
                     let candidates: [URL]
                     switch mode {
                     case .directories: return [URL]()
-                    case .thumbnails:
-                        let sorted = index.snapshot.rows.values.sorted {
-                            ($0.modified ?? .distantPast, $0.id) > ($1.modified ?? .distantPast, $1.id)
-                        }
-                        candidates = sorted.compactMap(\.thumbnail)
                     case .posters:
                         let safe = try Catalog.build(index, preferences: policy.display(library))
                         let works = safe.works.filter { $0.category != .restricted || policy.keys.adultEnabled }

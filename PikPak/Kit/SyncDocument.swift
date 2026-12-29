@@ -213,7 +213,7 @@ struct SyncContent: Equatable, Sendable {
             var entries = [String: Annotation]()
             for (id, value) in rows {
                 let entry: Annotation = try value.unpack()
-                guard id.isIdentifier, entry.note.count <= 8192, entry.coverIDs.count <= FolderArtwork.limit,
+                guard id.isIdentifier, entry.note.count <= 8192, entry.coverIDs.count <= Annotation.maximumCoverIDs,
                       Set(entry.coverIDs).count == entry.coverIDs.count, !entry.coverIDs.contains(id),
                       entry.coverIDs.allSatisfy(\.isIdentifier), entry.coverID != nil || entry.additionalCovers == nil,
                       entry.tags.count <= 100, !entry.empty else { throw PikError.malformed }

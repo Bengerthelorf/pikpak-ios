@@ -66,6 +66,7 @@ actor MetadataBudget {
             return result
         } catch {
             try Task.checkCancellation()
+            if error is CatalogChallenge { blocked.insert(lane) }
             if let failure = error as? PikError {
                 switch failure {
                 case .denied, .signedOut, .service(401, _), .service(403, _), .service(429, _):
@@ -153,7 +154,8 @@ enum MetadataSearch {
                                 return entry
                             }
                             rows.append(contentsOf: candidates)
-                        case .failure(let error): failure = error
+                        case .failure(let error):
+                            if !(failure is CatalogChallenge) { failure = error }
                         }
                         next += 1
                     }

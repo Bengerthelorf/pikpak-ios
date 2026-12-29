@@ -54,7 +54,7 @@ struct SettingsLookup {
     private func labels(for page: Page) -> [String] {
         switch page {
         case .account: return account ? [L("管理账号"), L("切换账号"), L("添加账号"), L("登录"), L("重试登录"), L("记住密码"), L("忘记已保存的密码"), L("容量"), L("会员"), L("退出登录")] : []
-        case .browsing: return [L("首页与浏览"), L("启动页"), L("显示缩略图"), L("图标视图"), L("文件夹排在最前"), L("显示文件夹统计"), L("排序方式"), L("降序排列"), L("分组方式")]
+        case .browsing: return [L("首页与浏览"), L("启动页"), L("图标视图"), L("文件夹排在最前"), L("显示文件夹统计"), L("排序方式"), L("降序排列"), L("分组方式")]
         case .quotas: return [L("容量与流量"), L("显示剩余额度")] + QuotaKind.allCases.map(\.title)
         case .space: return [L("分析云盘空间"), L("重复文件"), L("云盘活动")]
         case .appearance: return systemAPIs ? [L("外观与语言"), L("浅色"), L("深色"), L("跟随系统"), L("应用语言")] : [L("外观"), L("浅色"), L("深色"), L("跟随系统")]
@@ -85,7 +85,7 @@ struct SettingsLookup {
             (account ? [L("实时活动"), L("传输通知"), L("在灵动岛和锁定屏幕显示索引进度")] : [])
         case .folderBackup: return account ? [L("文件夹备份"), L("选取相簿"), L("自动备份相簿"), L("自动备份文件夹"), L("本机文件夹"), L("仅在接通电源时")] : []
         case .updates: return [L("追更提醒"), L("分享目录")] + (account ? [L("通知我有新文件"), L("后台任务")] : [L("关注示例分享")])
-        case .cache: return account ? [L("管理缓存"), L("预载目录索引"), L("预载云盘缩略图"), L("在本机缓存图片"), L("预载海报与剧照"), L("清除访问记录"), L("重试未配对的作品")] : []
+        case .cache: return account ? [L("管理缓存"), L("预载目录索引"), L("在本机缓存图片"), L("预载海报与剧照"), L("清除访问记录"), L("重试未配对的作品")] : []
         case .sync:
             var list = [L("同步"), L("备份所选内容"), L("恢复所选内容")]
             if account { list += [L("换机"), L("加密备份"), L("同步密码"), L("清理云端备份"), L("自动同步"), L("冲突与历史版本"), L("冲突副本"), "Android", "PikPak-Droid"] }

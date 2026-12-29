@@ -157,9 +157,10 @@ struct FileDetails: Sendable {
         let media = data["medias"].list
         var options: [MediaSource] = []
         for (i, variant) in media.enumerated() where variant["is_visible"].flag != false {
-            let name = variant["media_name"].text
-            let hint = name.lowercased() == "4k" ? 2160 : Int(name.lowercased().dropLast())
-            let height = variant["video"]["height"].integer ?? hint
+            let name = variant["media_name"].text.trimmed
+            let quality = name.lowercased()
+            let hint = quality == "4k" ? 2160 : (quality.hasSuffix("p") ? Int(quality.dropLast()) : nil)
+            let height = variant["video"]["height"].integer.flatMap { $0 > 0 ? $0 : nil } ?? hint
             let label = name.nonempty ?? height.map { "\($0)p" } ?? L("视频")
             options.append(MediaSource(id: variant["media_id"].text.nonempty ?? String(i), label: label,
                                        url: variant["link"]["url"].url, original: variant["is_origin"].flag == true,
@@ -174,7 +175,9 @@ struct FileDetails: Sendable {
         if media.isEmpty, let download {
             options = [MediaSource(id: "file", label: L("原画"), url: download, original: true, height: nil)]
         }
-        sources = options.unique(by: \.id)
+        // An unavailable duplicate must not shadow a working link with the same media ID.
+        let usable = Set(options.filter(\.available).map(\.id))
+        sources = options.filter { $0.available || !usable.contains($0.id) }.unique(by: \.id)
         mime = data["mime_type"].text
         duration = media.lazy.filter { $0["is_visible"].flag != false }
             .compactMap { $0["video"]["duration"].number }.first { $0.isFinite && $0 > 0 }

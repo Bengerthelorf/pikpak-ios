@@ -14,6 +14,8 @@ struct CatalogRule: Identifiable, Sendable {
     let raw: String
     let rule: JSON
     let restricted: Bool
+    private(set) var site: CatalogSite?
+    private var browser: (any CatalogBrowser)?
     var sample: String? { rule["test"]["query"].text.nonempty }
     var expected: String? { rule["test"]["expectedNumber"].text.nonempty }
     var consentKey: String { Digest.sha256(Data(raw.utf8)).hex }
@@ -64,8 +66,17 @@ struct CatalogRule: Identifiable, Sendable {
         self.restricted = ["jav321","javbus","missav"].contains(key) || rule["restricted"].flag == true
     }
 
-    static func effective(_ entries: [String], defaults: [String]) -> [Self] {
-        (entries + defaults).compactMap { try? Self($0) }.unique(by: \.id)
+    static func effective(_ entries: [String], defaults: [String], browser: (any CatalogBrowser)? = nil) -> [Self] {
+        let custom = entries.compactMap { try? Self($0) }
+        let builtIn = defaults.compactMap { input -> Self? in
+            guard var descriptor = try? Self(input) else { return nil }
+            if let site = CatalogSite(rawValue: descriptor.id), descriptor.base.absoluteString == site.base {
+                descriptor.site = site
+                descriptor.browser = browser
+            }
+            return descriptor
+        }
+        return (custom + builtIn).unique(by: \.id)
     }
 
     private func url(_ path: String, value: String) throws -> URL {
@@ -79,7 +90,8 @@ struct CatalogRule: Identifiable, Sendable {
     }
 
     private func request(_ block: JSON, value: String, http: any HTTPTransport) async throws -> HTTPReply {
-        var request = URLRequest(url: try url(block["path"].text, value: value))
+        let original = try url(block["path"].text, value: value)
+        var request = URLRequest(url: original)
         let fields = block["form"].members
         if !fields.isEmpty {
             guard fields.count <= 8 else { throw PikError.invalidInput }
@@ -91,12 +103,48 @@ struct CatalogRule: Identifiable, Sendable {
             request.httpMethod = "POST"
             request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         }
-        let reply = try await http.isolated(request, limit: 2 << 20)
-        try Task.checkCancellation()
-        if !reply.succeeded && !(block["mode"].text == "redirect" && (300...399).contains(reply.status)) {
-            throw PikError.service(reply.status, "")
+        if site == .javbus {
+            request.setValue("https://www.javbus.com/", forHTTPHeaderField: "Referer")
         }
-        return reply
+        if let site, fields.isEmpty, let document = try await browser?.document(original, site: site) {
+            if site.needsVerification(document) { throw CatalogChallenge(site: site, url: original) }
+            guard document.succeeded else { throw PikError.service(document.status, "") }
+            return document
+        }
+        var visited: Set<URL> = [original]
+        while let current = request.url {
+            try Task.checkCancellation()
+            let reply = try await http.isolated(request, limit: 2 << 20)
+            try Task.checkCancellation()
+            if let site, site.needsVerification(reply) { throw CatalogChallenge(site: site, url: original) }
+            if reply.succeeded { return reply }
+            if block["mode"].text == "redirect", (301...303).contains(reply.status) { return reply }
+            guard let site, fields.isEmpty, [301, 302, 303, 307, 308].contains(reply.status),
+                  visited.count < 4, let location = reply.header("Location"), location.utf8.count <= 2048,
+                  !location.contains("\\"), let next = URL(string: location, relativeTo: current)?.absoluteURL,
+                  site.permits(next, for: original), visited.insert(next).inserted else {
+                throw PikError.service(reply.status, "")
+            }
+            request.url = next
+        }
+        throw PikError.invalidInput
+    }
+
+    func testSample(http: any HTTPTransport) async throws {
+        let test = rule["test"]
+        for item in [test, test["fallback"]] {
+            guard let query = item["query"].text.nonempty, let target = item["expectedNumber"].text.nonempty else { continue }
+            do {
+                let results = try await search(query, http: http)
+                guard let match = MetadataServices.unique(results, title: target, year: nil) else { continue }
+                let record: Metadata
+                if rule["search"]["mode"].text == "list" {
+                    record = try await details(id: String(match.key.split(separator: "/").last ?? ""), http: http)
+                } else { record = match }
+                if ScreenTitle.normalize(record.code ?? "") == ScreenTitle.normalize(target) { return }
+            } catch PikError.service(404, _) { continue }
+        }
+        throw PikError.unavailable
     }
 
     func search(_ input: String, http: any HTTPTransport) async throws -> [Metadata] {

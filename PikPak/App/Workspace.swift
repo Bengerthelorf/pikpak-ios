@@ -43,17 +43,17 @@ final class Workspace: ObservableObject {
     var currentFilter: DirectoryFilter?
     var firstVisible: String?
     let dragSession = UUID()
-    @Published var folders: [String: [CloudItem]] = [:]
-    @Published var trash: [CloudItem] = []
-    @Published var starred: [CloudItem] = []
-    @Published var history: [HistoryEntry] = []
+    private(set) var rowsRevision = 0
+    @Published var folders: [String: [CloudItem]] = [:] { didSet { rowsRevision &+= 1 } }
+    @Published var trash: [CloudItem] = [] { didSet { rowsRevision &+= 1 } }
+    @Published var starred: [CloudItem] = [] { didSet { rowsRevision &+= 1 } }
+    @Published var history: [HistoryEntry] = [] { didSet { rowsRevision &+= 1 } }
     @Published var account: AccountInfo?
     @Published var error: String?
     @Published var grid = true
     @Published var order: FileOrder = .name
     @Published var descending = false
     @Published var grouping: FileGrouping = .none
-    @Published var covers = true
     @Published var quality = 1080
     @Published var autoplay = true
     @Published var queue: [CloudItem] = []
@@ -61,17 +61,21 @@ final class Workspace: ObservableObject {
     @Published var sampleRequest: SampleRequest?
     @Published var samplePlaying: CloudItem?
     @Published var libraryFolders: [CloudItem] = []
-    @Published var catalog = Catalog()
+    @Published var catalog = Catalog() { didSet { rowsRevision &+= 1 } }
     @Published var choices = [String: String]()
     @Published var favoriteIDs = Set<String>()
     @Published var selectedSeasons = [String: Int]()
     @Published var transferMode = 0
     @Published var jobs: [TransferJob] = []
     @Published var playbackPriority = false
-    @Published var index: DriveIndex?
+    @Published var index: DriveIndex? { didSet { rowsRevision &+= 1 } }
     @Published var loading = false
     let example: Bool
-    @Published var state = AccountState()
+    @Published var state = AccountState() {
+        didSet {
+            if oldValue.annotations != state.annotations { rowsRevision &+= 1 }
+        }
+    }
     @Published var syncState = SyncConfiguration()
     @Published var sampleBackup = SampleBackup()
     var removedHistory = [String: Date]()
@@ -164,10 +168,14 @@ final class Workspace: ObservableObject {
         return index?.snapshot.rows[id]
     }
 
+    func recentFile(_ item: CloudItem) -> CloudItem {
+        folders[item.parent]?.first(where: { $0.id == item.id }) ?? index?.snapshot.rows[item.id] ?? item
+    }
+
     func rows(_ place: Place) -> [CloudItem] {
         switch place {
         case .folder(let parent): folders[parent.id] ?? index?.children[parent.id] ?? []
-        case .recent: recentRows.map { file($0.id) ?? $0.item }
+        case .recent: recentRows.map { recentFile($0.item) }
         case .starred: starred
         case .trash: trash
         default: []

@@ -44,10 +44,6 @@ bash Scripts/build-ipa.sh
 
 在 Xcode 打开 [XcodePreviews.swift](PikPak/App/XcodePreviews.swift)，选 iOS 26 或更新的模拟器运行时，打开 Editor → Canvas。九个 SwiftUI 画布入口分别展示云盘、影视库、第一季、第二季、深色、辅助功能字号、传输、离线库和设置。点击 Live 后即可切换标签与选择剧季。详见[原生控件与预览](Docs/NativeUI.md)。
 
-只复核系统控件时，在 Mac 工程根目录执行 `bash Scripts/test-ios.sh --visual`。脚本在模拟器上选跑十个原生界面测试，完整通过时可检查十四张截图。使用 `DEVICE_FAMILY=iPad bash Scripts/test-ios.sh --visual` 可切换到 iPad。测试结果和附件位于 `build/Acceptance/` 下的时间戳目录里。
-
-要对照系统动画，在 Mac 上运行 `bash Scripts/test-ios.sh --motion`。它会用全新模拟器录制两项示例测试，输出 `PikPak.mov`、Xcode 结果包和系统版本信息。已有模拟器不会参与录制。详见[录屏与复核](Docs/NativeUI.md#录制系统动画)。
-
 ### 扩展的签名配置
 
 | 功能 | 配置 |

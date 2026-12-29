@@ -218,10 +218,10 @@ private struct WorkspaceAlerts: ViewModifier {
             .alert(L("无法完成操作"), isPresented: Binding(get: { active && !model.loginRequired && model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 Button("好") {}
             } message: { Text(model.error ?? "") }
-            .confirmationDialog(model.confirmation?.title ?? "",
+            .alert(model.confirmation?.title ?? "",
                 isPresented: Binding(get: { active && model.confirmation != nil },
                                       set: { if !$0 { model.confirmation = nil } }),
-                titleVisibility: .visible, presenting: model.confirmation) { request in
+                presenting: model.confirmation) { request in
                     Button(request.action, role: request.destructive ? .destructive : nil) { request.accept() }
                     Button("取消", role: .cancel) {}
                 } message: { request in Text(request.message) }

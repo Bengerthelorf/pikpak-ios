@@ -122,7 +122,8 @@ struct FolderBackupSettings: View {
         .confirmationDialog("已核对云盘中的文件？", isPresented: $review, titleVisibility: .visible) {
             Button("允许重新检查") { controller.review() }
         }
-        .confirmationDialog("移除备份设置？", isPresented: $forget, titleVisibility: .visible) {
+        .alert("移除备份设置？", isPresented: $forget) {
+            Button("取消", role: .cancel) {}
             Button("移除", role: .destructive) { controller.forget() }
         } message: {
             Text("会清除本机的备份来源和记录，已上传的文件会保留。可在系统设置中管理照片权限。")

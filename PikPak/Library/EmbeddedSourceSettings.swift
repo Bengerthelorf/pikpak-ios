@@ -5,7 +5,6 @@ struct EmbeddedSourceSettings: View {
     @Binding var keys: ServiceKeys
     var initialQuery = ""
     @State private var initialized = false
-    @State private var request: LocalSource?
     @State private var query = ""
 
     var body: some View {
@@ -28,18 +27,11 @@ struct EmbeddedSourceSettings: View {
             if !initialized { query = initialQuery; initialized = true }
         }
         .searchable(text: $query, prompt: "搜索名称或域名")
-        .confirmationDialog("允许向此来源发送查询？", isPresented: Binding(
-            get: { request != nil }, set: { if !$0 { request = nil } }
-        ), titleVisibility: .visible, presenting: request) { value in
-            Button("允许") { keys.enabledRules.insert(value.consentKey) }
-        } message: { value in
-            Text(value.id + "\n" + value.host)
-        }
     }
 
     private func option(_ source: LocalSource) -> some View {
         Toggle(isOn: Binding(get: { keys.enabledRules.contains(source.consentKey) }, set: { enabled in
-            if enabled { request = source }
+            if enabled { keys.enabledRules.insert(source.consentKey) }
             else { keys.enabledRules.remove(source.consentKey) }
         })) {
             VStack(alignment: .leading, spacing: 3) {

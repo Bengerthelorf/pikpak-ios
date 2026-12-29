@@ -166,7 +166,7 @@ struct DroidData: Sendable {
         }
         for (folder, value) in self["drive/folder-covers"] {
             let pictures = value["items"].list.map { $0["id"].text }
-            guard folder.isIdentifier, (1...FolderArtwork.limit).contains(pictures.count),
+            guard folder.isIdentifier, (1...Annotation.maximumCoverIDs).contains(pictures.count),
                   Set(pictures).count == pictures.count, !pictures.contains(folder),
                   pictures.allSatisfy(\.isIdentifier) else { throw PikError.malformed }
             var entry = state.annotations[folder] ?? Annotation()

@@ -12,6 +12,37 @@ extension Array where Element == TransferJob {
 }
 
 #if !arch(wasm32)
+/// One recovery budget per playback attempt. File URLs and signed links
+/// stay in memory and are discarded on stop or manual quality changes.
+struct PlaybackRecovery {
+    private var attempted = Set<URL>()
+    private var refreshed = false
+
+    mutating func record(_ url: URL) { attempted.insert(url) }
+
+    mutating func shouldRefresh(status: Int?) -> Bool {
+        guard !refreshed, let status, [401, 403, 410].contains(status) else { return false }
+        refreshed = true
+        return true
+    }
+
+    func next(in options: [MediaSource], height: Int, matching previous: MediaSource? = nil) -> MediaSource? {
+        let remaining = options.filter { option in
+            guard option.available, let url = option.url else { return false }
+            return !attempted.contains(url)
+        }
+        if let previous {
+            let compatible = remaining.filter { $0.original == previous.original }
+            if let exact = compatible.first(where: { $0.id == previous.id && $0.height == previous.height }) {
+                return exact
+            }
+            let same = compatible.filter { $0.original || ($0.label == previous.label && $0.height == previous.height) }
+            if same.count == 1 { return same[0] }
+        }
+        return MediaSource.preferred(remaining, height: height)
+    }
+}
+
 struct DownloadKey: Hashable {
     let id: String
     let modified: Date?

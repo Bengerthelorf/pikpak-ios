@@ -4,6 +4,8 @@ import Foundation
 @MainActor
 final class MatchingService {
     private weak var services: NativeServices?
+    let browser = CatalogBrowserSessions()
+    private var ruleCache: (inputs: [String], rules: [CatalogRule])?
     private var worker: Task<Void, Never>?
     private var generation = UUID()
     private var retryAfter: [MetadataQuery.ID: Date] = [:]
@@ -15,7 +17,11 @@ final class MatchingService {
     init(services: NativeServices) { self.services = services }
 
     var rules: [CatalogRule] {
-        CatalogRule.effective(services?.model?.state.localRules ?? [], defaults: Self.builtIn)
+        let inputs = services?.model?.state.localRules ?? []
+        if let ruleCache, ruleCache.inputs == inputs { return ruleCache.rules }
+        let rules = CatalogRule.effective(inputs, defaults: Self.builtIn, browser: browser)
+        ruleCache = (inputs, rules)
+        return rules
     }
 
     var api: MetadataServices {

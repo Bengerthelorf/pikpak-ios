@@ -30,7 +30,6 @@ final class NativeServices {
     lazy var files = FilesBridge(services: self)
     lazy var matches = MatchingService(services: self)
     lazy var warmer = CacheWarmer(services: self)
-    lazy var covers = CoverLoader(client: client)
     var seenImports = Set<UUID>()
     var widgetUpdate: Task<Void, Never>?
     var lastWidgetRefresh = Date.distantPast
@@ -74,8 +73,12 @@ final class NativeServices {
     func attach(_ workspace: Workspace) {
         model = workspace
         indexObserver = Task { [weak self, updates = repo.indexUpdates] in
+            var lastUpdate = ContinuousClock.now
             for await count in updates {
                 guard let self, !self.closed, !Task.isCancelled else { return }
+                let now = ContinuousClock.now
+                if let count, count > 0, now - lastUpdate < .milliseconds(250) { continue }
+                lastUpdate = now
                 self.model?.indexProgress = count
                 self.refreshIndexActivity()
                 if count == nil && self.transfers.activeCount == 0 && self.player.item == nil {
@@ -135,6 +138,7 @@ final class NativeServices {
         try Keychain.write(value, key: "providers." + namespace)
         let previous = keys
         keys = value
+        matches.browser.retainOnly(Set(matches.api.rules.compactMap(\.site)))
         if !value.adultEnabled {
             model?.state.settings.localLibraryPrivacy = nil
             if model?.state.settings.lastCategory == .restricted { model?.state.settings.lastCategory = nil }
@@ -250,6 +254,7 @@ final class NativeServices {
         endGracePeriod()
         reindex?.cancel()
         matches.cancel()
+        matches.browser.retainOnly([])
         backup.cancel()
         warmer.cancel()
         subscriptions.removeAll()
@@ -350,7 +355,6 @@ final class NativeServices {
         guard !closed, let model else { throw PikError.ownerChanged }
         matches.cancel()
         reindex?.cancel()
-        await covers.invalidate()
         warmer.cancel()
         if !directoriesOnly {
             player.preferDirect()
@@ -376,7 +380,6 @@ final class NativeServices {
     func didChangeFiles(also refresh: Set<String> = []) {
         run { services, model in
             await services.repo.invalidate()
-            await services.covers.invalidate()
             let here = model.path.last ?? .folder(.root)
             if here.listing != nil { await model.refresh(here) }
             else if let parent = model.path.reversed().compactMap(\.folder).first { await model.refresh(.folder(parent)) }

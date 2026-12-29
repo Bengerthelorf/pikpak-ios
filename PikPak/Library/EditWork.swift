@@ -17,6 +17,9 @@ struct EditWork: View {
     @State private var loading = false
     @State private var updated = false
     @State private var failure: String?
+    @State private var challenge: CatalogChallenge?
+    @State private var verifying: CatalogChallenge?
+    @State private var retryResult: Metadata?
     @State private var initialized = false
     @Environment(\.dismiss) private var dismiss
 
@@ -123,6 +126,11 @@ struct EditWork: View {
             }
         }
         .onDisappear { searchTask?.cancel() }
+        .sheet(item: $verifying) { request in
+            if let sessions = model.native?.matches.browser {
+                CatalogVerificationSheet(request: request, sessions: sessions) { lookup(retryResult) }
+            }
+        }
     }
 
     private var search: some View {
@@ -152,31 +160,35 @@ struct EditWork: View {
                     }.buttonStyle(.plain).disabled(loading)
                 }
                 if let failure { Text(failure).foregroundStyle(.secondary) }
+                if let challenge {
+                    Button("在网页中验证", systemImage: "safari") { verifying = challenge }
+                }
             }
         } header: { Text("修正配对") } footer: {
             Text("搜索词只发送给所选来源。检查内容后点保存应用到本作品的各个片源。")
         }
-        .onChange(of: targetCategory) { _, _ in
-            searchTask?.cancel()
-            results = []
-        }
-        .onChange(of: provider) { _, _ in
-            searchTask?.cancel()
-            results = []
-        }
-        .onChange(of: model.providerRevision) { _, _ in
-            searchTask?.cancel()
-            results = []
-        }
+        .onChange(of: targetCategory) { _, _ in resetSearch() }
+        .onChange(of: provider) { _, _ in resetSearch() }
+        .onChange(of: query) { _, _ in resetSearch() }
+        .onChange(of: model.providerRevision) { _, _ in resetSearch() }
         .onChange(of: sources) { _, new in
             if !new.contains(provider) { provider = new.first ?? .tmdb }
         }
+    }
+
+    private func resetSearch() {
+        searchTask?.cancel()
+        results = []
+        failure = nil
+        challenge = nil
+        retryResult = nil
     }
 
     private func lookup(_ result: Metadata?) {
         guard let api = model.native?.matches.api.forCategory(targetCategory), !loading,
               api.allows(result?.provider ?? provider, for: targetCategory) else { return }
         failure = nil
+        challenge = nil
         loading = true
         searchTask = Task {
             defer { loading = false }
@@ -198,7 +210,12 @@ struct EditWork: View {
                     results = matches
                     if results.isEmpty { failure = L("没有匹配结果") }
                 }
-            } catch { if !Task.isCancelled { failure = error.localizedDescription } }
+            } catch {
+                guard !Task.isCancelled else { return }
+                failure = error.localizedDescription
+                challenge = error as? CatalogChallenge
+                retryResult = result
+            }
         }
     }
 

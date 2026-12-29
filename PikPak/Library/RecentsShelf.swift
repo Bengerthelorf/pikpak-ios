@@ -29,7 +29,7 @@ struct RecentsShelf: View {
             #if os(iOS)
             if textSize.isAccessibilitySize {
                 ForEach(Array(items.prefix(2))) { entry in
-                    let file = model.file(entry.id) ?? entry.item
+                    let file = model.recentFile(entry.item)
                     ResumeRow(model: model, file: file, entry: entry)
                         .contextMenu { HistoryActions(model: model, file: file) }
                         .padding(.horizontal, 20)
@@ -45,11 +45,26 @@ struct RecentsShelf: View {
 
     private var shelf: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
+            LazyHStack(spacing: 14) {
                 ForEach(items) { entry in
-                    let file = model.file(entry.id) ?? entry.item
+                    let file = model.recentFile(entry.item)
                     Button { model.play(file) } label: {
-                        RecentCard(model: model, file: file, entry: entry)
+                        if entries == nil {
+                            HStack(spacing: 10) {
+                                Image(systemName: "play.circle.fill").font(.title).foregroundStyle(Color.accentColor)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(model.displayName(file)).font(.headline).lineLimit(1)
+                                    Text(entry.positionText).font(.subheadline).foregroundStyle(.secondary)
+                                    if entry.duration > 0 {
+                                        ProgressView(value: entry.finished ? 1 : entry.fraction)
+                                    }
+                                }
+                            }
+                            .frame(width: 220, alignment: .leading)
+                            .padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
+                        } else {
+                            RecentCard(model: model, file: file, entry: entry)
+                        }
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("recent-" + entry.id)

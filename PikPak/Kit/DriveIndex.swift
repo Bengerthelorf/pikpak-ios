@@ -12,8 +12,6 @@ struct FolderTotal: Equatable, Sendable {
     var files: Int = 0
     var folders: Int = 0
     var latest: Date?
-    var pictures = [URL]()
-    var cover: URL? { pictures.first }
 }
 
 struct DriveIndex: Sendable {
@@ -52,13 +50,7 @@ struct DriveIndex: Sendable {
                 total.folders += (nested?.folders ?? 0) + (item.folder ? 1 : 0)
                 let stamp = nested?.latest ?? item.modified ?? item.created ?? .distantPast
                 if stamp > total.latest ?? .distantPast { total.latest = stamp }
-                #if arch(wasm32)
-                if let url = item.thumbnail, total.pictures.isEmpty { total.pictures = [url] }
-                #endif
             }
-            #if !arch(wasm32)
-            total.pictures = FolderArtwork.automatic(groups[parent] ?? [], nested: totals)
-            #endif
             totals[parent] = total
         }
         self.totals = totals
@@ -204,6 +196,12 @@ actor DriveRepository {
     private var index: DriveIndex?
     private var generation = 0
     private var latest: [Listing: UUID] = [:]
+    private struct Visit: Hashable, Sendable {
+        let listing: Listing
+        let generation: Int
+    }
+    private let visits = SharedWork<Visit, [CloudItem]>(limit: 2)
+    private var recent = [Listing: (time: ContinuousClock.Instant, rows: [CloudItem])]()
     private var sync: Task<DriveIndex, Error>?
     // Observe the shared worker, including cache preloads and duplicate scans.
     // A nil count ends the activity on success, cancellation or failure.
@@ -237,12 +235,37 @@ actor DriveRepository {
         return index.children[parent] ?? []
     }
 
-    func list(_ listing: Listing) async throws -> [CloudItem] {
+    /// Navigation may reuse a short-lived result. Explicit refresh and edits
+    /// always go to the server, superseding any older listing.
+    func list(_ listing: Listing, ifNeeded: Bool = false) async throws -> [CloudItem] {
+        try Task.checkCancellation()
+        if ifNeeded {
+            let visit = Visit(listing: listing, generation: generation)
+            if let previous = recent[listing], ContinuousClock.now - previous.time < .seconds(20) {
+                return previous.rows
+            }
+            return try await visits.value(for: visit) {
+                try await self.load(visit)
+            }
+        }
+        return try await load(Visit(listing: listing, generation: generation))
+    }
+
+    private func load(_ visit: Visit) async throws -> [CloudItem] {
+        guard visit.generation == generation else { throw CancellationError() }
+        try Task.checkCancellation()
+        let listing = visit.listing
+        recent[listing] = nil
         let token = UUID()
         latest[listing] = token
         defer { if latest[listing] == token { latest[listing] = nil } }
         let rows = try await client.files(listing)
+        try Task.checkCancellation()
         guard latest[listing] == token else { throw CancellationError() }
+        let now = ContinuousClock.now
+        recent = recent.filter { now - $0.value.time < .seconds(20) }
+        if recent.count >= 6, let oldest = recent.min(by: { $0.value.time < $1.value.time }) { recent[oldest.key] = nil }
+        recent[listing] = (now, rows)
         if case .folder(let parent) = listing {
             try? files.save(rows, name: files.listingName(parent), cached: true)
         }
@@ -252,6 +275,7 @@ actor DriveRepository {
     func invalidate() {
         generation &+= 1
         latest.removeAll()
+        recent.removeAll()
         sync?.cancel()
         sync = nil
         changes.continuation.yield(nil)
@@ -310,6 +334,7 @@ actor DriveRepository {
             try Task.checkCancellation()
             try self.files.save(result.snapshot, name: "index.json", cached: true)
             self.loaded = true
+            self.recent.removeAll()
             self.index = result
             return result
         }

@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | 账号与登录 | [Accounts](../PikPak/App/Accounts.swift)、[Session](../PikPak/Kit/Session.swift) 支持会话刷新、多账号、可选的钥匙串记住密码、过期后重登、系统安全验证及切换账号时的任务隔离。 | 登录验证依赖服务和回调。预览无须输入密码。 |
 | 目录与索引 | [Drive](../PikPak/Drive) 提供分层返回、根目录跳转、标签页、图标或列表、排序、分组、文件夹封面、全盘或目录搜索、保存条件和定位。支持树形图、空间分析、活动热力图、按日期查看新增数量、七日统计和重复文件筛选。 | 首页可选择显示已用量、剩余额度、每日流量、上传下载和离线额度。全盘分析和自动封面依赖已建立的索引。统计时应留意缓存时间和扫描范围。 |
-| 文件整理 | 新建文件夹、收藏、标色、封面、备注、标签、重命名、批量复制移动、回收站和恢复。iPad 可在应用内拖放移动。可恢复操作由 [OperationJournal](../PikPak/Kit/OperationJournal.swift) 记录。 | 撤销会先核对远端状态。永久删除、分享、拷贝及已导出到其他 App 的副本不保证能撤销。 |
+| 文件整理 | 新建文件夹、收藏、标色、备注、标签、重命名、批量复制移动、回收站和恢复。iPad 可在应用内拖放移动。可恢复操作由 [OperationJournal](../PikPak/Kit/OperationJournal.swift) 记录。 | 撤销会先核对远端状态。永久删除、分享、拷贝及已导出到其他 App 的副本不保证能撤销。 |
 | 文件浏览与压缩 | [FilePreview](../PikPak/Drive/FilePreview.swift) 使用 Quick Look 和系统共享。云端压缩包浏览、本地 ZIP 选取解压、BitTorrent v1 文件树预览。 | 受支持的文件格式、ZIP 压缩方法与大小受系统及解析器限制。云端解压取决于账号权限。 |
 | 本机工具 | [本机视频](../PikPak/Playback/LocalTrial.swift) 用单独会话播放 MP4、MOV 或 M4V。[文件标识](../PikPak/Settings/DeviceTools.swift) 支持计算、核对和拷贝 GCID。 | 不向账号同步本机视频。其他容器的支持取决于系统和片源。GCID 用于识别文件，不提供来源证明。 |
 | 分享 | [ShareCenter](../PikPak/Drive/ShareCenter.swift) 管理有时限或带提取码的分享。接收分享时可逐层浏览、预览、选择、转存与关注。 | 分享失效、次数限制或需要额外额度时，由服务决定可用性。 |

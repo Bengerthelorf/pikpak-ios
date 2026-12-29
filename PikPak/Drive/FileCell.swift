@@ -45,7 +45,7 @@ struct FileCell: View {
 
     private var icon: some View {
         ZStack(alignment: .bottomTrailing) {
-            FileIcon(model: model, file: file, large: tile)
+            FileIcon(file: file, large: tile)
             if let mark = model.state.annotations[file.id]?.color {
                 Circle().fill(mark.color).frame(width: 13, height: 13)
                     .overlay(Circle().stroke(.background, lineWidth: 1.5))
@@ -64,98 +64,21 @@ struct FileCell: View {
 }
 
 struct FileIcon: View {
-    @ObservedObject var model: Workspace
     let file: CloudItem
     var large = true
-    private var art: URL? {
-        return file.thumbnail ?? model.index?.totals[file.id]?.cover
-    }
-    private var chosenArt: CloudItem {
-        guard model.example, let id = model.state.annotations[file.id]?.coverID,
-              let source = model.index?.snapshot.rows[id], model.index?.path(source).contains(where: { $0.id == file.id }) == true
-        else { return file }
-        return source
-    }
 
-    private var showArt: Bool {
-        model.covers && (art != nil || (model.example && SampleSpace.scene(chosenArt) != nil))
-    }
-
-    private var sampleCover: some View {
-        Artwork(file: chosenArt, url: art, example: model.example, radius: large ? 7 : 4,
-                width: large ? 74 : 42, height: large ? 45 : 26)
-            .frame(width: large ? 74 : 42, height: large ? 45 : 26)
-            .overlay { RoundedRectangle(cornerRadius: large ? 7 : 4).stroke(.white.opacity(0.5), lineWidth: 1) }
-            .offset(y: large ? 5 : 3)
+    private var symbol: String {
+        if file.folder { return "folder.fill" }
+        if file.fileExtension == "pdf" { return "doc.richtext.fill" }
+        return file.kind.symbol
     }
 
     var body: some View {
-        if file.folder {
-            ZStack {
-                #if os(iOS)
-                Image(systemName: "folder.fill")
-                    .resizable().scaledToFit()
-                    .foregroundStyle(LinearGradient(colors: [Color(rgb: 0x79d9ff), Color(rgb: 0x2995ef)],
-                                                    startPoint: .top, endPoint: .bottom))
-                #else
-                FolderGlyph(large: large)
-                #endif
-                #if os(iOS)
-                if model.covers && !model.example {
-                    FolderMosaic(model: model, folder: file, large: large)
-                } else if model.example && showArt { sampleCover }
-                #else
-                if showArt { sampleCover }
-                #endif
-            }
-            .padding(large ? 3 : 2)
-        } else if showArt {
-            ZStack(alignment: .bottomLeading) {
-                Artwork(file: file, url: art, example: model.example, radius: large ? 9 : 5, width: large ? 89 : 48, height: large ? 62 : 38)
-                if file.kind == .video {
-                    Image(systemName: "play.fill").font(.caption2).foregroundStyle(.white).padding(6)
-                }
-            }
-            .frame(width: large ? 89 : 48, height: large ? 62 : 38)
-        } else {
-            ZStack {
-                #if os(iOS)
-                Image(systemName: "doc.fill").resizable().scaledToFit()
-                    .foregroundStyle(Color.secondary.opacity(0.14))
-                #else
-                let w: CGFloat = large ? 51 : 29
-                let h: CGFloat = large ? 66 : 38
-                let fold = w * 0.28
-                ZStack(alignment: .topLeading) {
-                    Path { page in
-                        page.move(to: CGPoint(x: 0, y: 0))
-                        page.addLine(to: CGPoint(x: w - fold, y: 0))
-                        page.addLine(to: CGPoint(x: w, y: fold))
-                        page.addLine(to: CGPoint(x: w, y: h))
-                        page.addLine(to: CGPoint(x: 0, y: h))
-                        page.closeSubpath()
-                    }.fill(LinearGradient(colors: [Color(rgb: 0xf2f5f8), Color(rgb: 0xdce2ea)],
-                                           startPoint: .top, endPoint: .bottom))
-                    Path { edge in
-                        edge.move(to: CGPoint(x: w - fold, y: 0))
-                        edge.addLine(to: CGPoint(x: w, y: fold))
-                        edge.addLine(to: CGPoint(x: w - fold, y: fold))
-                        edge.closeSubpath()
-                    }.fill(Color(rgb: 0xc1ccd8))
-                }
-                .frame(width: w, height: h)
-                .clipShape(RoundedRectangle(cornerRadius: large ? 6 : 3))
-                #endif
-                if file.fileExtension == "pdf" {
-                    Text("PDF").font(.caption2.bold()).foregroundStyle(.white)
-                        .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(Color.red, in: RoundedRectangle(cornerRadius: 4))
-                } else {
-                    Image(systemName: file.kind.symbol).font(large ? .title2 : .caption)
-                        .foregroundStyle(file.kind == .audio ? Color.pink : Color.blue)
-                }
-            }.padding(3)
-        }
+        Image(systemName: symbol)
+            .resizable().scaledToFit()
+            .foregroundStyle(file.folder ? Color.blue : Color.secondary)
+            .padding(file.folder ? 2 : (large ? 9 : 5))
+            .accessibilityHidden(true)
     }
 }
 
@@ -208,7 +131,7 @@ struct ItemDetails: View {
         List {
             Section {
                 VStack(spacing: 12) {
-                    FileIcon(model: model, file: current).frame(width: 110, height: 86)
+                    FileIcon(file: current).frame(width: 110, height: 86)
                     Text(current.name).font(.headline).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(.vertical, 14)
                 LabeledContent("种类", value: current.kind.title)

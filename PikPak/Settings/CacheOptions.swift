@@ -67,7 +67,6 @@ struct CacheOptions: View {
                             Text(String(size)).tag(size)
                         }
                     }
-                    Button("预载云盘缩略图") { warmer.start(.thumbnails) }
                     Button("预载海报与剧照") { warmer.start(.posters) }.disabled(model.libraryFolders.isEmpty)
                 }
                 Button(Cleanup.images.title, role: .destructive) { clearing = .images }
@@ -109,9 +108,9 @@ struct CacheOptions: View {
         }
         .navigationTitle("管理缓存")
         .disabled(busy)
-        .confirmationDialog(clearing?.title ?? "", isPresented: Binding(get: { clearing != nil }, set: {
+        .alert(clearing?.title ?? "", isPresented: Binding(get: { clearing != nil }, set: {
             if !$0 { clearing = nil }
-        }), titleVisibility: .visible, presenting: clearing) { item in
+        }), presenting: clearing) { item in
             Button("清除", role: .destructive) { clean(item) }
             Button("取消", role: .cancel) {}
         } message: { _ in Text("云盘文件和离线文件会保留。") }

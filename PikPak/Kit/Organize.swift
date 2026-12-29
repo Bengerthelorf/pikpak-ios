@@ -14,6 +14,17 @@ enum FileOrder: String, CaseIterable, Identifiable, Sendable {
     }
 
     func sorted(_ items: [CloudItem], descending: Bool, foldersFirst: Bool = true, index: DriveIndex? = nil) -> [CloudItem] {
+        // No throwing check in synchronous callers.
+        sort(items, descending: descending, foldersFirst: foldersFirst, index: index, check: {})
+    }
+
+    #if !arch(wasm32)
+    func sortedCancellable(_ items: [CloudItem], descending: Bool = false, foldersFirst: Bool = true, index: DriveIndex? = nil) throws -> [CloudItem] {
+        try sort(items, descending: descending, foldersFirst: foldersFirst, index: index, check: Task.checkCancellation)
+    }
+    #endif
+
+    private func sort(_ items: [CloudItem], descending: Bool, foldersFirst: Bool, index: DriveIndex?, check: () throws -> Void) rethrows -> [CloudItem] {
         func before(_ a: CloudItem, _ b: CloudItem) -> Bool {
             switch self {
             case .modified, .created:
@@ -35,7 +46,10 @@ enum FileOrder: String, CaseIterable, Identifiable, Sendable {
             return comparison == .orderedSame ? a.id < b.id : comparison == .orderedAscending
             #endif
         }
-        return items.sorted { a, b in
+        var comparisons = 0
+        return try items.sorted { a, b in
+            comparisons &+= 1
+            if comparisons & 255 == 0 { try check() }
             if foldersFirst && a.folder != b.folder { return a.folder }
             return descending ? before(b, a) : before(a, b)
         }

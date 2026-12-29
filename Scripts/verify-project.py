@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Portable checks for the files that Xcode needs, using only Python's standard library."""
-import ast
 import hashlib
 import json
 import plistlib
@@ -65,19 +64,6 @@ def project():
         require(enabled == (["-sample-workspace", "-sample-start=library"] if variant else []), title + " arguments")
         if variant:
             require(scheme.find("TestAction").get("shouldUseLaunchSchemeArgsEnv") == "NO", "isolated UI tests")
-    ui = (ROOT / "UITests/PikPakUITests.swift").read_text()
-    script = (ROOT / "Scripts/test-ios.sh").read_text()
-    selected = set(re.findall(r"^ +(?P<test>test[A-Za-z0-9]+)$", script, re.M))
-    methods = re.split(r"@MainActor func (test\w+)\(\)", ui)
-    cases = dict(zip(methods[1::2], methods[2::2]))
-    captures = {name for name, body in cases.items() if "capture(" in body}
-    require(captures and captures <= selected <= set(cases), "visual test selection must include all screenshot tests")
-    motion = ast.parse((ROOT / "Scripts/record-motion.py").read_text())
-    scenarios = next(ast.literal_eval(node.value) for node in motion.body if isinstance(node, ast.Assign)
-                     and getattr(node.targets[0], "id", None) == "SCENARIOS")
-    require(len(scenarios) == 2 and set(scenarios) <= selected, "motion scenarios must select visual UI tests")
-    require(all("launch()" in cases[name] for name in scenarios), "motion scenarios launch isolated sample data")
-    print(f"{len(cases)} UI tests with {len(selected)} selected for native visual review.")
     resolved = json.loads((ROOT / "Package.resolved").read_text())["pins"]
     other = json.loads((XCODE / "project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text())
     require(resolved == other["pins"], "inconsistent SwiftPM lock files")

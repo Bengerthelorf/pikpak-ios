@@ -14,16 +14,6 @@ final class PikPakUITests: XCTestCase {
         return app
     }
 
-    // Attach only isolated, deterministic sample UI. These are the SDK's
-    // actual pixels, including the materials of the selected Simulator OS.
-    @MainActor private func capture(_ title: String, in app: XCUIApplication) {
-        guard app.launchArguments.contains("-sample-workspace") else { return }
-        let photo = XCTAttachment(screenshot: app.screenshot())
-        photo.name = title
-        photo.lifetime = .keepAlways
-        add(photo)
-    }
-
     @MainActor private func select(_ title: String, in app: XCUIApplication) {
         let tab = app.tabBars.buttons[title].firstMatch
         if tab.exists { tab.tap(); return }
@@ -83,7 +73,6 @@ final class PikPakUITests: XCTestCase {
     /// SwiftUI can instead expose the selected item through the top toolbar.
     @MainActor func testTabSelectionAndSeasonSurviveRoundTrip() {
         let app = launch()
-        capture("01-Drive", in: app)
         let titles = ["云盘", "影视库", "传输", "设置"]
         for title in Array(titles.dropFirst()) + ["云盘", "影视库"] {
             select(title, in: app)
@@ -98,20 +87,16 @@ final class PikPakUITests: XCTestCase {
         }
         let north = app.buttons["poster-north"].firstMatch
         XCTAssertTrue(north.waitForExistence(timeout: 5))
-        capture("02-Library", in: app)
         tap(north, in: app)
         let season = app.segmentedControls.buttons["第 2 季"].firstMatch
         XCTAssertTrue(season.waitForExistence(timeout: 5))
-        capture("03-Season-1", in: app)
         tap(season, in: app)
         XCTAssertTrue(season.wait(for: \.isSelected, toEqual: true, timeout: 4))
         XCTAssertFalse(app.segmentedControls.buttons["第 1 季"].firstMatch.isSelected)
-        capture("04-Season-2", in: app)
         select("传输", in: app)
         let offline = app.segmentedControls.buttons["离线库"].firstMatch
         tap(offline, in: app)
         XCTAssertTrue(offline.wait(for: \.isSelected, toEqual: true, timeout: 4))
-        capture("05-Offline", in: app)
         select("影视库", in: app)
         XCTAssertTrue(season.waitForExistence(timeout: 4))
         XCTAssertTrue(season.isSelected)
@@ -324,14 +309,12 @@ final class PikPakUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(size).firstMatch.waitForExistence(timeout: 8))
         tap(app.navigationBars["播放信息"].buttons["关闭"].firstMatch, in: app)
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        capture("06 · 系统视频控制", in: app)
         menu.tap()
         let change = app.buttons["switch-playback-interface"].firstMatch
         tap(change, in: app)
         let advanced = app.buttons["extended-options"].firstMatch
         XCTAssertTrue(advanced.waitForExistence(timeout: 3))
         XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: 2))
-        capture("07 · 扩展控制", in: app)
         advanced.tap()
         tap(change, in: app)
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
@@ -432,7 +415,6 @@ final class PikPakUITests: XCTestCase {
         select("设置", in: app)
         let player = app.buttons["播放器"].firstMatch
         XCTAssertTrue(player.waitForExistence(timeout: 5))
-        capture("08-Settings", in: app)
         tap(player, in: app)
         let custom = app.buttons["custom-video-height"].firstMatch
         // Form may not instantiate an offscreen settings row beforehand.
@@ -446,7 +428,6 @@ final class PikPakUITests: XCTestCase {
         let displayed = app.descendants(matching: .any).matching(
             NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@", "1536p", "1536p")).firstMatch
         XCTAssertTrue(displayed.waitForExistence(timeout: 5))
-        capture("09-Video-Settings", in: app)
     }
 
     @MainActor func testEditDescriptionThenReturnToTheSameSeason() {
@@ -459,7 +440,6 @@ final class PikPakUITests: XCTestCase {
         let title = app.textFields["personal-title"].firstMatch
         tap(title, in: app)
         title.typeText("2026")
-        capture("10-Personal-Editor", in: app)
         tap(app.buttons["保存"].firstMatch, in: app)
         let updated = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "北纬", "2026")).firstMatch
         XCTAssertTrue(updated.waitForExistence(timeout: 5))
@@ -481,7 +461,6 @@ final class PikPakUITests: XCTestCase {
         let play = app.buttons["transfer-primary-action"].firstMatch
         for _ in 0..<3 where !play.isHittable { app.swipeUp() }
         XCTAssertTrue(play.isHittable)
-        capture("11-Transfer-Details", in: app)
         tap(play, in: app)
         XCTAssertTrue(app.navigationBars["正在播放"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["去往森林 (2023).mp4"].firstMatch.waitForExistence(timeout: 5))
@@ -507,7 +486,6 @@ final class PikPakUITests: XCTestCase {
         XCTAssertFalse(app.switches["自动连播"].firstMatch.exists)
         for _ in 0..<2 where !interpolation.isHittable { app.swipeUp() }
         XCTAssertTrue(interpolation.isHittable)
-        capture("12-Video-Search", in: app)
     }
 
     @MainActor func testDebugSampleStartsInSeasonTwoWithTheRegularTabBar() {
@@ -535,7 +513,6 @@ final class PikPakUITests: XCTestCase {
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         XCTAssertTrue(resume.label.contains("S1 E2"))
         XCTAssertFalse(app.buttons["resume-e2hd"].firstMatch.exists)
-        capture("13-Continue-Watching", in: app)
         tap(resume, in: app)
         XCTAssertTrue(app.staticTexts["北纬六十度 S01E02 极昼.mp4"].firstMatch.waitForExistence(timeout: 6))
         tap(app.buttons["完成"].firstMatch, in: app)
@@ -570,7 +547,6 @@ final class PikPakUITests: XCTestCase {
         if bottom.exists && bottom.frame.minY > app.frame.midY {
             XCTAssertFalse(bottom.frame.intersects(play.frame))
         }
-        capture("14-Landscape-Season-2", in: app)
         play.tap()
         XCTAssertTrue(app.staticTexts["北纬六十度 S02E01 初雪.mp4"].firstMatch.waitForExistence(timeout: 5))
         tap(app.buttons["完成"].firstMatch, in: app)

@@ -21,10 +21,8 @@ struct LibraryPage: View {
     @State private var shuffleRanks = [String: Int]()
     @Environment(\.horizontalSizeClass) private var sizeClass
     #if os(iOS)
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var restored = false
-    @Namespace private var posters
     #endif
 
     private var columns: [GridItem] {
@@ -340,13 +338,7 @@ struct LibraryPage: View {
     private func poster(_ work: Work, group: Int? = nil) -> some View {
         let source = group.map { String($0) + ":" + work.id } ?? work.id
         return NavigationLink {
-            let detail = LibrarySelection(model: model, original: work, restrictVersions: active != nil)
-            #if os(iOS)
-            if reduceMotion { detail }
-            else { detail.navigationTransition(.zoom(sourceID: source, in: posters)) }
-            #else
-            detail
-            #endif
+            LibrarySelection(model: model, original: work, restrictVersions: active != nil)
         } label: {
             if let part = work.parts.first {
                 VStack(alignment: .leading, spacing: 5) {
@@ -362,7 +354,6 @@ struct LibraryPage: View {
         .id(source)
         .accessibilityIdentifier("poster-" + work.id)
         #if os(iOS)
-        .matchedTransitionSource(id: source, in: posters)
         .contextMenu { actions(work) }
         #endif
     }

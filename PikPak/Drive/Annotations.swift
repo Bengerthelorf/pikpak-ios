@@ -61,7 +61,6 @@ private struct AnnotationEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Annotation
     @State private var tags: String
-    @State private var selecting = false
 
     init(model: Workspace, file: CloudItem, initial: Annotation) {
         self.model = model
@@ -91,35 +90,6 @@ private struct AnnotationEditor: View {
                 .pickerStyle(.inline).labelsHidden()
                 #endif
             }
-            if file.folder {
-                Section {
-                    ForEach(draft.coverIDs, id: \.self) { id in
-                        HStack {
-                            if let item = model.file(id) {
-                                FileIcon(model: model, file: item, large: false).frame(width: 54, height: 38)
-                                Text(item.name).lineLimit(2)
-                            } else { Text(id).foregroundStyle(.secondary) }
-                            Spacer()
-                            Button("移除", systemImage: "minus.circle.fill", role: .destructive) {
-                                draft.coverIDs.removeAll { $0 == id }
-                            }.labelStyle(.iconOnly).buttonStyle(.borderless)
-                        }
-                    }
-                    #if os(iOS)
-                    .onMove { source, target in draft.coverIDs.move(fromOffsets: source, toOffset: target) }
-                    #endif
-                    if draft.coverIDs.count < 3 {
-                        Button("选择封面", systemImage: "photo.badge.plus") { selecting = true }
-                    }
-                    if !draft.coverIDs.isEmpty { Button("恢复自动选择") { draft.coverIDs = [] } }
-                } header: { Text("文件夹封面") } footer: {
-                    #if os(iOS)
-                    Text("最多选择三项。长按后拖动可调整顺序，第一项显示在左侧。")
-                    #else
-                    Text("示例空间会在文件夹上显示第一张封面。")
-                    #endif
-                }
-            }
         }
         .navigationTitle("编辑")
         .toolbar {
@@ -132,35 +102,6 @@ private struct AnnotationEditor: View {
                     model.state.annotations[file.id] = draft.empty ? nil : draft
                     dismiss()
                 }
-            }
-        }
-        .sheet(isPresented: $selecting) {
-            NavigationStack {
-                #if os(iOS)
-                DriveChooser(model: model, start: file, filter: .artwork(file.id), blocked: Set(draft.coverIDs)) { item in
-                    draft.coverIDs.append(item.id)
-                    selecting = false
-                    if model.index == nil && model.indexProgress == nil { model.ensureIndex() }
-                }
-                #else
-                let items = model.index?.descendants(of: file.id) ?? []
-                let media = items.filter { ($0.kind == .video || $0.kind == .image) && !draft.coverIDs.contains($0.id) }
-                List {
-                    if media.isEmpty { Text("没有可选项目") }
-                    ForEach(FileOrder.name.sorted(media, descending: false)) { item in
-                        Button {
-                            draft.coverIDs.append(item.id)
-                            selecting = false
-                        } label: {
-                            FileCell(model: model, file: item, tile: false, selection: nil)
-                        }.buttonStyle(.plain)
-                    }
-                }
-                .navigationTitle("选择封面")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("取消") { selecting = false } }
-                }
-                #endif
             }
         }
     }

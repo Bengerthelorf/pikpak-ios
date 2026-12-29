@@ -91,7 +91,8 @@ final class PlayerSession: NSObject, ObservableObject {
     private var lastReport = Date.distantPast
     private var lastRateCheck = Date.distantPast
     private var lastBytes: Int64 = 0
-    private var tried = Set<String>()
+    private var recovery = PlaybackRecovery()
+    private var refreshingLink: Task<Void, Never>?
     @Published var skipping = SkipDecision()
     private var openedLocal: URL?
     private var seekID = UUID()
@@ -293,7 +294,9 @@ final class PlayerSession: NSObject, ObservableObject {
                     }
                 }
                 guard let preferred = MediaSource.preferred(self.sources, height: model.quality) else {
-                    throw self.sources.contains(where: \.requiresQuota) ? PikError.denied : PikError.unavailable
+                    self.fail(self.sources.contains(where: \.requiresQuota)
+                        ? PlaybackProblem.quota : PlaybackProblem.noLink)
+                    return
                 }
                 self.tracks.attach(self.item ?? file, services: services)
                 self.install(preferred)
@@ -306,9 +309,11 @@ final class PlayerSession: NSObject, ObservableObject {
     func select(_ source: MediaSource, remember: Bool) {
         guard source.available else { error = PikError.denied.localizedDescription; return }
         if remember { model?.quality = source.original ? 0 : source.height ?? model?.quality ?? 1080 }
-        if self.source == source { return }
+        if self.source == source && error == nil && refreshingLink == nil { return }
+        refreshingLink?.cancel()
+        refreshingLink = nil
         startingPosition = position
-        tried.removeAll()
+        recovery = PlaybackRecovery()
         install(source)
     }
 
@@ -323,7 +328,7 @@ final class PlayerSession: NSObject, ObservableObject {
     private func install(_ value: MediaSource, direct: Bool = false) {
         guard let url = value.url, value.available else { fail(PikError.unavailable); return }
         detach()
-        tried.insert(value.id)
+        recovery.record(url)
         buffering = true
         error = nil
         source = value
@@ -395,10 +400,11 @@ final class PlayerSession: NSObject, ObservableObject {
             }
         }
         failureObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime,
-            object: current, queue: .main) { [weak self, weak current] _ in
+            object: current, queue: .main) { [weak self, weak current] note in
+            let failure = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? NSError
             Task { @MainActor in
                 guard let self, let current, self.attachment === current else { return }
-                self.sourceFailed(current)
+                self.sourceFailed(current, failure: failure)
             }
         }
         routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification,
@@ -498,18 +504,62 @@ final class PlayerSession: NSObject, ObservableObject {
         }
     }
 
-    private func sourceFailed(_ current: AVPlayerItem) {
-        guard attachment === current else { return }
-        if streamLoader != nil { preferDirect(); return }
-        let fallback = sources.filter { !tried.contains($0.id) && !$0.original && $0.available }
-        if let other = MediaSource.preferred(fallback, height: source?.height ?? 1080) {
-            if active { startingPosition = position }
-            message = L("当前片源不可用，已切换到") + " " + other.title
-            install(other)
-        } else {
-            checkpoint()
-            fail(current.error ?? PikError.unavailable)
+    private enum PlaybackProblem: LocalizedError {
+        case quota, noLink, failed(Int?)
+
+        var errorDescription: String? {
+            switch self {
+            case .quota: return L("当前片源需要额外的播放额度。")
+            case .noLink: return L("未取得可播放的链接，请稍后重试。")
+            case .failed(let code):
+                let title = L("系统播放器无法打开此片源。")
+                return code.map { title + " (" + String($0) + ")" } ?? title
+            }
         }
+    }
+
+    private func sourceFailed(_ current: AVPlayerItem, failure: NSError? = nil) {
+        guard attachment === current, refreshingLink == nil, error == nil else { return }
+        if streamLoader != nil { preferDirect(); return }
+        let cause = failure ?? (current.error as NSError?)
+        let status = current.errorLog()?.events.last?.errorStatusCode
+        let http = [status, cause?.code, (cause?.userInfo[NSUnderlyingErrorKey] as? NSError)?.code]
+            .compactMap { $0 }.first { (400...599).contains($0) }
+        let problem = PlaybackProblem.failed(http ?? cause?.code ?? status)
+        if active {
+            startingPosition = position
+            checkpoint()
+        }
+        guard !local, let item, let source, let services, !services.closed,
+              recovery.shouldRefresh(status: http) else {
+            tryNext(after: problem)
+            return
+        }
+
+        let token = generation
+        detach()
+        buffering = true
+        refreshingLink = Task { [weak self] in
+            let details = try? await services.client.details(item.id)
+            guard let self, !Task.isCancelled, !services.closed, generation == token else { return }
+            refreshingLink = nil
+            if let details {
+                sources = details.sources
+                if let next = recovery.next(in: details.sources, height: model?.quality ?? 1080, matching: source) {
+                    install(next, direct: true)
+                } else if details.sources.contains(where: \.requiresQuota) && !details.sources.contains(where: \.available) {
+                    fail(PlaybackProblem.quota)
+                } else { fail(problem) }
+            } else { tryNext(after: problem) }
+        }
+    }
+
+    private func tryNext(after problem: PlaybackProblem) {
+        guard let other = recovery.next(in: sources, height: model?.quality ?? 1080) else {
+            fail(problem)
+            return
+        }
+        install(other, direct: true)
     }
 
     private func statusChanged() {
@@ -759,10 +809,12 @@ final class PlayerSession: NSObject, ObservableObject {
         forgetNext()
         generation = UUID()
         selection?.cancel()
+        refreshingLink?.cancel()
+        refreshingLink = nil
         detach()
         source = nil
         sources = []
-        tried.removeAll()
+        recovery = PlaybackRecovery()
         effectStatus = nil
         videoSize = .zero
         frameRate = 0

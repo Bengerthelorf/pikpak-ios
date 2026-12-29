@@ -17,15 +17,14 @@ struct DestinationScreen: View {
 }
 
 struct DriveChooser: View {
-    enum Filter {
-        case folder(String), artwork(String), subtitle, comments, folders
+    enum Filter: Equatable, Sendable {
+        case folder(String), subtitle, comments, subfolder(of: String)
         func includes(_ file: CloudItem) -> Bool {
             if file.folder { return true }
             switch self {
-            case .artwork: return file.kind == .image || file.kind == .video
             case .subtitle: return file.kind == .subtitle
             case .comments: return file.fileExtension == "xml"
-            case .folder, .folders: return false
+            case .folder, .subfolder: return false
             }
         }
     }
@@ -41,18 +40,34 @@ struct DriveChooser: View {
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
 
-    private var items: [CloudItem] {
-        let rows = model.rows(.folder(start)).filter {
-            !blocked.contains($0.id) && filter.includes($0) &&
-            (search.isEmpty || $0.name.localizedStandardContains(search))
+    @State private var items = [CloudItem]()
+    @State private var selectionTask: Task<Void, Never>?
+    @State private var checking = false
+    @State private var ready = false
+    private struct Query: Equatable, Sendable {
+        let revision: Int
+        let search: String
+        let blocked: Set<String>
+        let filter: Filter
+
+        func sorted(_ rows: [CloudItem]) async throws -> [CloudItem] {
+            let matches = try rows.filter { item in
+                try Task.checkCancellation()
+                return !blocked.contains(item.id) && filter.includes(item) &&
+                    (search.isEmpty || item.name.localizedStandardContains(search))
+            }
+            return try FileOrder.name.sortedCancellable(matches)
         }
-        return FileOrder.name.sorted(rows, descending: false)
+    }
+
+    private var query: Query {
+        Query(revision: model.rowsRevision, search: search, blocked: blocked, filter: filter)
     }
 
     private var shortcuts: [CloudItem] {
         guard start.id.isEmpty, search.isEmpty else { return [] }
         switch filter {
-        case .folder, .folders:
+        case .folder, .subfolder:
             let memory = model.state.navigation
             return (memory.pinned + memory.targets + memory.visited).unique(by: \.id)
                 .compactMap { $0.destination(in: model.index, excluding: blocked) }
@@ -62,6 +77,7 @@ struct DriveChooser: View {
     }
 
     var body: some View {
+        let shortcuts = self.shortcuts
         List {
             if !shortcuts.isEmpty {
                 Section("常用位置") {
@@ -91,20 +107,18 @@ struct DriveChooser: View {
                 }
             }
             }
-            if items.isEmpty && shortcuts.isEmpty && !loading {
+            if items.isEmpty && shortcuts.isEmpty && !loading && ready {
                 ContentUnavailableView("没有可选项目", systemImage: "folder")
             }
         }
-        .overlay { if loading && items.isEmpty { ProgressView() } }
+        .overlay { if (loading || !ready) && items.isEmpty { ProgressView() } }
         .navigationTitle(start.name)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, prompt: "搜索当前目录")
         .safeAreaInset(edge: .bottom) {
             switch filter {
             case .folder(let label): chooseFolder(label)
-            case .folders: chooseFolder(L("选取"))
-            case .artwork(let parent):
-                if start.id != parent { chooseFolder(L("使用此子目录的封面")) }
+            case .subfolder(let root): chooseFolder(L("选取"), inside: root)
             case .subtitle, .comments: EmptyView()
             }
         }
@@ -115,7 +129,20 @@ struct DriveChooser: View {
                 }
             }
         }
-        .task(id: start.id) { await load() }
+        .task(id: query) {
+            let current = query
+            do {
+                if !current.search.isEmpty { try await Task.sleep(for: .milliseconds(140)) }
+                let matches = try await current.sorted(model.rows(.folder(start)))
+                try Task.checkCancellation()
+                guard current == query else { return }
+                items = matches
+                ready = true
+            } catch is CancellationError { }
+            catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        }
+        .task(id: start.id) { await load(ifNeeded: true) }
+        .onDisappear { selectionTask?.cancel() }
         .refreshable { await load() }
         .alert("新建文件夹", isPresented: $adding) {
             TextField("名称", text: $newFolder)
@@ -134,45 +161,49 @@ struct DriveChooser: View {
 
     private func row(_ item: CloudItem) -> some View {
         HStack(spacing: 12) {
-            FileIcon(model: model, file: item, large: false).frame(width: 46, height: 38)
+            FileIcon(file: item, large: false).frame(width: 46, height: 38)
             Text(item.name).lineLimit(2)
         }
     }
 
-    private func chooseFolder(_ text: String) -> some View {
-        Button {
-            guard !loading else { return }
-            guard !blocked.isEmpty, !start.id.isEmpty, let client = model.native?.client else {
+    private func chooseFolder(_ text: String, inside root: String? = nil) -> some View {
+        let scope = FolderSelectionScope(blocked: blocked, requiredAncestor: root)
+        return Button {
+            guard !checking, !loading, scope.selectable(start) else { return }
+            guard root != nil || !blocked.isEmpty, !start.id.isEmpty, let client = model.native?.client else {
                 choose(start)
                 return
             }
             // The cached route may have changed on another device. Verify it before committing.
-            loading = true
-            Task {
-                defer { loading = false }
+            checking = true
+            selectionTask = Task {
+                defer { checking = false }
                 do {
                     let parents = try await client.path(to: start)
-                    guard !parents.contains(where: { blocked.contains($0.id) }) else { throw PikError.invalidInput }
+                    try Task.checkCancellation()
+                    guard scope.accepts(start, parents: parents) else {
+                        self.error = root == nil ? PikError.invalidInput.localizedDescription : L("请选择当前影视库目录下的子目录。")
+                        return
+                    }
                     choose(start)
-                } catch { self.error = error.localizedDescription }
+                } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
             }
         } label: {
-            Text(text).frame(maxWidth: .infinity)
+            HStack {
+                if checking { ProgressView() }
+                Text(text)
+            }.frame(maxWidth: .infinity)
         }
-        .disabled(loading || blocked.contains(start.id))
+        .disabled(checking || loading || !scope.selectable(start))
         .primaryActionStyle().controlSize(.large)
         .padding().background(.bar)
     }
 
-    private func load() async {
-        guard let native = model.native else { return }
+    private func load(ifNeeded: Bool = false) async {
+        guard model.native != nil else { return }
         loading = true
         defer { loading = false }
-        do {
-            if model.folders[start.id] == nil { model.folders[start.id] = await native.repo.cached(.folder(start.id)) }
-            model.folders[start.id] = try await native.repo.list(.folder(start.id))
-        } catch is CancellationError { }
-        catch { self.error = error.localizedDescription }
+        await model.refresh(.folder(start), silent: true, ifNeeded: ifNeeded, onFailure: { error = $0.localizedDescription })
     }
 }
 

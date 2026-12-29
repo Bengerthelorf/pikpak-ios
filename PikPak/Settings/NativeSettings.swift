@@ -98,8 +98,9 @@ struct AccountScreen: View {
         }
         .navigationTitle("管理账号")
         .disabled(accounts.transitioning)
-        .confirmationDialog("退出登录？", isPresented: Binding(get: { removing != nil },
-            set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { account in
+        .alert("退出登录？", isPresented: Binding(get: { removing != nil },
+            set: { if !$0 { removing = nil } }), presenting: removing) { account in
+            Button("取消", role: .cancel) {}
             Button("退出并保留本机文件") { remove(account, files: false) }
             Button("退出并删除本机数据", role: .destructive) { remove(account, files: true) }
         } message: { account in
@@ -243,7 +244,8 @@ struct LocalSettings: View {
         }
         .navigationTitle("下载与储存空间")
         .task { await measure() }
-        .confirmationDialog("清除当前账号的缓存？", isPresented: $empty, titleVisibility: .visible) {
+        .alert("清除当前账号的缓存？", isPresented: $empty) {
+            Button("取消", role: .cancel) {}
             Button("清除缓存", role: .destructive) {
                 Task {
                     busy = true

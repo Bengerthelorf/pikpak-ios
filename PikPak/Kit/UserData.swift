@@ -151,6 +151,8 @@ struct AppPreferences: Sendable, Equatable {
 }
 
 struct Annotation: Equatable, Sendable {
+    // Preserve cover selections for round trips with existing backups.
+    static let maximumCoverIDs = 3
     enum Mark: String, CaseIterable, Identifiable, Sendable {
         case red, orange, yellow, green, blue, purple, gray
         var id: Self { self }

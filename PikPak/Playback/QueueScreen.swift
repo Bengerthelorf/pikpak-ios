@@ -67,7 +67,8 @@ struct QueueScreen: View {
         }
         #if os(iOS)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
-        .confirmationDialog("清空播放队列？", isPresented: $clear) {
+        .alert("清空播放队列？", isPresented: $clear) {
+            Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.queue.removeAll() }
         }
         #endif

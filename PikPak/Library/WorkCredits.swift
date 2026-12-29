@@ -3,9 +3,6 @@ import SwiftUI
 struct WorkCredits: View {
     @ObservedObject var model: Workspace
     var work: Work
-    #if os(iOS)
-    @State private var still: ArtworkLink?
-    #endif
 
     var body: some View {
         if let info = work.metadata {
@@ -28,25 +25,24 @@ struct WorkCredits: View {
                     LabeledContent("导演", value: info.directors.joined(separator: "、"))
                 }
                 #if os(iOS)
-                if !info.stills.isEmpty {
-                    DisclosureGroup {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 138), spacing: 8)]) {
-                            ForEach(info.stills, id: \.self) { url in
-                                Button { still = ArtworkLink(url: url) } label: {
-                                    CachedImage(url: url).aspectRatio(1.78, contentMode: .fit)
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }.buttonStyle(.plain).accessibilityLabel("查看剧照")
-                            }
-                        }
-                    } label: { Text("剧照").font(.title2.bold()) }
-                }
                 if !model.example {
                     Text(L("资料来源") + " · " + info.provider.title).font(.caption).foregroundStyle(.secondary)
                 }
                 #endif
             }
             #if os(iOS)
-            .sheet(item: $still) { image in StillGallery(urls: info.stills, initial: image.url) }
+            if !info.stills.isEmpty {
+                NavigationLink {
+                    StillsScreen(urls: info.stills)
+                } label: {
+                    LabeledContent {
+                        Text(info.stills.count, format: .number)
+                    } label: {
+                        Label("剧照", systemImage: "photo.on.rectangle")
+                    }
+                }
+                .accessibilityIdentifier("work-stills")
+            }
             #endif
             if let details = info.facts, info.provider == .tmdb, work.category != .restricted {
                 NavigationLink {
@@ -225,6 +221,32 @@ private struct CastDetails: View {
 }
 
 #if os(iOS)
+private struct StillsScreen: View {
+    let urls: [URL]
+    @State private var still: ArtworkLink?
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                ForEach(urls, id: \.self) { url in
+                    Button { still = ArtworkLink(url: url) } label: {
+                        CachedImage(url: url, pixels: 600)
+                            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("查看剧照")
+                    .accessibilityIdentifier("still-photo")
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("剧照")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $still) { image in StillGallery(urls: urls, initial: image.url) }
+    }
+}
+
 struct ArtworkLink: Identifiable {
     let url: URL
     var id: URL { url }

@@ -4,6 +4,25 @@ enum DriveSearchScope: String, Sendable, Hashable {
     case directory, descendants, cloud
 }
 
+/// A library exclusion must be *inside* its root. A move or copy must
+/// stay *outside* the selected subtrees. The drive root has an empty ID
+/// and is not returned by the path API.
+struct FolderSelectionScope: Sendable {
+    let blocked: Set<String>
+    let requiredAncestor: String?
+
+    func selectable(_ item: CloudItem) -> Bool {
+        item.folder && !blocked.contains(item.id) && item.id != requiredAncestor &&
+            (requiredAncestor == nil || !item.id.isEmpty)
+    }
+
+    func accepts(_ item: CloudItem, parents: [CloudItem]) -> Bool {
+        guard selectable(item), !parents.contains(where: { blocked.contains($0.id) }) else { return false }
+        guard let requiredAncestor, !requiredAncestor.isEmpty else { return true }
+        return parents.contains { $0.id == requiredAncestor }
+    }
+}
+
 /// A shortcut contains no thumbnail URLs, playback tokens or file contents.
 struct FolderShortcut: Identifiable, Hashable, Sendable {
     let id: String
