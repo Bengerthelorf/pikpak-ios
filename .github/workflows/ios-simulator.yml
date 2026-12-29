@@ -7,7 +7,7 @@ on:
         type: choice
         description: Capture sample UI screenshots or record tab and season transitions
         default: visual
-        options: [visual, motion]
+        options: [launch, visual, motion]
       family:
         type: choice
         description: Simulator family
@@ -25,7 +25,7 @@ permissions:
 jobs:
   simulator:
     runs-on: ${{ inputs.host == 'macos-26' && 'macos-26' || 'macos-26-intel' }}
-    timeout-minutes: 35
+    timeout-minutes: 55
     env:
       DEVICE_FAMILY: ${{ inputs.family }}
       CAPTURE: ${{ inputs.mode }}
@@ -41,6 +41,7 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
           fi
       - name: Run the isolated sample workspace
+        timeout-minutes: 48
         run: bash Scripts/test-ios.sh "--$CAPTURE"
       - name: Upload sample captures
         if: always()
@@ -49,6 +50,7 @@ jobs:
           name: PikPak-${{ inputs.family }}-${{ inputs.mode }}
           path: |
             build/Acceptance/*/Attachments/
+            build/Acceptance/*/*.png
             build/Acceptance/*/PikPak.mov
             build/Acceptance/*/environment.txt
           if-no-files-found: warn

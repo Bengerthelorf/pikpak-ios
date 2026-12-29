@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Record system tab, navigation, picker and sheet transitions in a disposable Simulator."""
+"""Check sample screens or record system transitions in a disposable Simulator."""
 import argparse
 from contextlib import contextmanager
 import datetime
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import signal
 import subprocess
@@ -16,6 +17,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = ("testTabSelectionAndSeasonSurviveRoundTrip", "testPrimaryPlayFollowsTheSelectedSeason")
+LOCATIONS = ("drive", "library", "firstSeason", "secondSeason", "transfers", "offline", "settings")
 SIM = ["xcrun", "simctl"]
 
 
@@ -94,7 +96,31 @@ def recording(device, folder):
     print(f"Review {movie}")
 
 
-def record(family):
+def capture_launches(build, device, folder):
+    # A separate launch check makes it possible to distinguish a crash at
+    # startup from an XCTest runner or accessibility query that timed out.
+    app = ROOT / "build/DerivedData/Build/Products/Debug-iphonesimulator/PikPak.app"
+    subprocess.run(build + ["build"], check=True)
+    bundle = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
+    subprocess.run(SIM + ["bootstatus", device, "-b"], check=True, timeout=600)
+    subprocess.run(SIM + ["install", device, str(app)], check=True, timeout=180)
+    for n, location in enumerate(LOCATIONS, 1):
+        print("Starting", location, flush=True)
+        proc = subprocess.run(SIM + ["launch", "--terminate-running-process", device, bundle,
+                                     "-sample-workspace", "-sample-start=" + location,
+                                     "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"],
+                              check=True, text=True, stdout=subprocess.PIPE, timeout=90)
+        pid = int(proc.stdout.strip().rsplit(":", 1)[-1])
+        time.sleep(10 if n == 1 else 6)
+        os.kill(pid, 0)  # Probe existence without sending a signal.
+        image = folder / f"{n:02d}-{location}.png"
+        subprocess.run(SIM + ["io", device, "screenshot", str(image)], check=True, timeout=30)
+        os.kill(pid, 0)
+        if image.stat().st_size < 4096 or not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+            raise RuntimeError(f"Missing or invalid screenshot for {location}")
+
+
+def record(family, launch=False):
     os.chdir(ROOT)
     subprocess.run([sys.executable, "Scripts/verify-project.py"], check=True)
     rows = devices()
@@ -109,13 +135,15 @@ def record(family):
     parent.mkdir(exist_ok=True, parents=True)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     folder = Path(tempfile.mkdtemp(dir=parent, prefix=f"{stamp}-{family}-"))
-    (folder / "environment.txt").write_text(info + "\n".join(SCENARIOS) + "\n")
+    (folder / "environment.txt").write_text(info + "\n".join(LOCATIONS if launch else SCENARIOS) + "\n")
     print(f"Saving results in {folder}", flush=True)
     with new_device(rows, runtime, kind) as device:
         build = ["xcodebuild", "-project", "PikPak.xcodeproj", "-scheme", "PikPak",
                  "-configuration", "Debug", "-derivedDataPath", str(ROOT / "build/DerivedData"),
                  "-destination", "platform=iOS Simulator,id=" + device,
                  "-parallel-testing-enabled", "NO"]
+        if launch:
+            return capture_launches(build, device, folder)
         subprocess.run(build + ["build-for-testing"], check=True)
         subprocess.run(SIM + ["bootstatus", device, "-b"], check=True)
         tests = ["-only-testing:PikPakUITests/PikPakUITests/" + name for name in SCENARIOS]
@@ -127,8 +155,9 @@ def record(family):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--family", choices=("iPhone", "iPad"), default="iPhone")
+    parser.add_argument("--launch", action="store_true", help="Launch sample screens without an XCTest runner")
     args = parser.parse_args()
     try:
-        record(args.family)
+        record(args.family, args.launch)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         sys.exit(str(error))

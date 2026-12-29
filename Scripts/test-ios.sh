@@ -4,10 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-all}"
 case "$mode" in
-    all|--visual|--motion) ;;
+    all|--visual|--motion|--launch) ;;
     -h|--help)
         echo 'Run bash Scripts/test-ios.sh for all checks or append --visual for the native UI comparison.'
         echo 'Use --motion to capture a movie of two UI tests in a fresh, temporary simulator.'
+        echo 'Use --launch to check seven independent sample launches and save screenshots.'
         echo 'Set DEVICE_FAMILY=iPad to select a tablet. DESTINATION applies only to all and --visual.'
         exit 0
         ;;
@@ -19,6 +20,9 @@ if ! command -v xcodebuild >/dev/null || ! xcrun --find simctl >/dev/null; then
 fi
 if [[ "$mode" == --motion ]]; then
     exec python3 Scripts/record-motion.py --family "${DEVICE_FAMILY:-iPhone}"
+fi
+if [[ "$mode" == --launch ]]; then
+    exec python3 Scripts/record-motion.py --launch --family "${DEVICE_FAMILY:-iPhone}"
 fi
 xcodebuild -version
 python3 Scripts/verify-project.py
