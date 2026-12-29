@@ -41,21 +41,17 @@ struct ProviderSettings: View {
                     get: { draft.tmdbEnabled ?? true },
                     set: { draft.tmdbEnabled = $0 }
                 ))
-                if draft.tmdbEnabled != false && !MetadataServices.bundledTMDB.isEmpty {
-                    LabeledContent("当前凭据") {
-                        if draft.tmdb.trimmed.isEmpty { Text("应用内置") }
-                        else { Text("个人凭据") }
-                    }
+                if MetadataServices.bundledTMDB.isEmpty {
+                    SecureField("API Read Access Token", text: $draft.tmdb).autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .disabled(draft.tmdbEnabled == false)
+                    Link("获取 TMDB 凭据", destination: URL(string: "https://www.themoviedb.org/settings/api")!)
+                } else if draft.tmdbEnabled != false {
+                    LabeledContent("当前凭据") { Text("应用内置") }
                 }
-                SecureField("API Read Access Token", text: $draft.tmdb).autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .disabled(draft.tmdbEnabled == false)
-                Link("获取 TMDB 凭据", destination: URL(string: "https://www.themoviedb.org/settings/api")!)
             } header: { Text("TMDB") } footer: {
                 if MetadataServices.bundledTMDB.isEmpty {
                     Text("填写自己的 TMDB 读取令牌或 API 密钥。个人凭据保存在钥匙串中。")
-                } else {
-                    Text("留空使用应用内置凭据。填写个人读取令牌或 API 密钥后优先使用个人凭据。")
                 }
             }
             Section {

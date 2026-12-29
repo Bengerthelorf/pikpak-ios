@@ -26,7 +26,7 @@ struct MetadataServices: Sendable {
 
     private var tmdbCredential: String {
         guard keys.tmdbEnabled != false else { return "" }
-        return keys.tmdb.trimmed.nonempty ?? appTMDB
+        return appTMDB.nonempty ?? keys.tmdb.trimmed
     }
 
     func forCategory(_ category: Shelf) -> MetadataServices {

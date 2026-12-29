@@ -360,9 +360,7 @@
 "启用 TMDB" = "Enable TMDB";
 "当前凭据" = "Current Credential";
 "应用内置" = "Built-in";
-"个人凭据" = "Personal";
 "填写自己的 TMDB 读取令牌或 API 密钥。个人凭据保存在钥匙串中。" = "Enter your TMDB read token or API key. Your personal credential is saved in Keychain.";
-"留空使用应用内置凭据。填写个人读取令牌或 API 密钥后优先使用个人凭据。" = "Leave this blank to use the built-in credential. Your personal read token or API key takes priority.";
 "备份所选内容" = "Back Up Selection";
 "备注" = "Notes";
 "备注与标签" = "Notes and Tags";
