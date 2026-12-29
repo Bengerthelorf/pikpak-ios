@@ -16,21 +16,36 @@ def fetch(path, query, app_id, secret):
     signature = base64.b64encode(hashlib.sha256(data).digest()).decode()
     headers = {"X-AppId": app_id, "X-Timestamp": timestamp,
                "X-Signature": signature, "Accept": "application/json"}
-    conn = http.client.HTTPSConnection("api.dandanplay.net", timeout=16)
-    try:
-        conn.request("GET", path + "?" + urllib.parse.urlencode(query), headers=headers)
-        response = conn.getresponse()
-        if response.status != 200:
-            sys.exit(f"DandanPlay returned HTTP {response.status}.")
-        result = json.loads(response.read((8 << 20) + 1))
-        if not isinstance(result, dict) or result.get("success", True) is not True:
-            code = result.get("errorCode") if isinstance(result, dict) else None
-            sys.exit("DandanPlay rejected the request." + (f" Code {code}." if type(code) is int else ""))
-        return result
-    except (http.client.HTTPException, OSError, ValueError) as error:
-        sys.exit(f"DandanPlay request failed ({type(error).__name__}).")
-    finally:
-        conn.close()
+    url = "https://api.dandanplay.net" + path + "?" + urllib.parse.urlencode(query)
+    for _ in range(4):
+        target = urllib.parse.urlsplit(url)
+        host = target.hostname or ""
+        if (target.scheme != "https" or target.username is not None or target.password is not None
+                or target.port not in (None, 443) or not host):
+            sys.exit("DandanPlay returned an invalid download URL.")
+        if host != "api.dandanplay.net" and not host.endswith((".dandanplay.net", ".dandanplay.com")):
+            sys.exit("Unexpected DandanPlay download host " + host)
+        conn = http.client.HTTPSConnection(host, timeout=16)
+        try:
+            conn.request("GET", urllib.parse.urlunsplit(("", "", target.path, target.query, "")), headers=headers)
+            response = conn.getresponse()
+            if response.status in (301, 302, 303, 307, 308) and response.getheader("Location"):
+                headers = {"Accept": "application/json"}
+                url = urllib.parse.urljoin(url, response.getheader("Location"))
+                continue
+            if response.status != 200:
+                sys.exit(f"DandanPlay returned HTTP {response.status}.")
+            result = json.loads(response.read((8 << 20) + 1))
+            if not isinstance(result, dict) or result.get("success", True) is not True:
+                code = result.get("errorCode") if isinstance(result, dict) else None
+                sys.exit("DandanPlay rejected the request." + (f" Code {code}." if type(code) is int else ""))
+            print("DandanPlay received JSON from " + host)
+            return result
+        except (http.client.HTTPException, OSError, ValueError) as error:
+            sys.exit(f"DandanPlay request failed ({type(error).__name__}).")
+        finally:
+            conn.close()
+    sys.exit("Too many DandanPlay redirects.")
 
 
 def check():
