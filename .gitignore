@@ -8,6 +8,9 @@ build/
 .swiftpm/
 *.xcarchive
 *.ipa
+*.ipa.age
+*.token
+*.agekey
 *.xcresult
 *.mobileprovision
 *.p12

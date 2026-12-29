@@ -677,6 +677,11 @@
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lz",
+					"-lresolv",
+					"-framework",
+					Security,
+					"-framework",
+					CoreFoundation,
 				);
 				ENABLE_PREVIEWS = YES;
 			};
@@ -708,6 +713,11 @@
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lz",
+					"-lresolv",
+					"-framework",
+					Security,
+					"-framework",
+					CoreFoundation,
 				);
 				ENABLE_PREVIEWS = YES;
 			};

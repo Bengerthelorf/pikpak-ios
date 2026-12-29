@@ -8,19 +8,30 @@ on:
         description: Select a standard macOS host. The iOS target stays arm64.
         default: macos-26-intel
         options: [macos-26-intel, macos-26]
+      age_recipient:
+        type: string
+        description: Public age recipient for a private build with TMDB. Leave blank to build without an embedded token.
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: inputs.age_recipient == '' || (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main')
     runs-on: ${{ inputs.host == 'macos-26' && 'macos-26' || 'macos-26-intel' }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out the selected revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check the configured TMDB credential
+        if: inputs.age_recipient != ''
+        env:
+          TMDB_API_READ_TOKEN: ${{ secrets.TMDB_API_READ_TOKEN }}
+        run: python3 -I Scripts/package-tmdb.py --check-service
       - name: Check Apple SDK and Metal toolchain
         run: |
           xcodebuild -version
@@ -28,14 +39,54 @@ jobs:
           if ! xcrun --sdk iphoneos metal --version; then
             xcodebuild -downloadComponent MetalToolchain
           fi
+      - name: Install pinned Go toolchain
+        run: |
+          case "$(uname -m)" in
+            arm64) arch=arm64; sha=fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0 ;;
+            x86_64) arch=amd64; sha=830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597 ;;
+            *) exit 1 ;;
+          esac
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --fail --retry 3 -sS "https://dl.google.com/go/go1.27.5.darwin-$arch.tar.gz" -o go.tar.gz
+          echo "$sha  go.tar.gz" | shasum -a 256 -c -
+          tar -xzf go.tar.gz
+          "$RUNNER_TEMP/go/bin/go" version
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+      - name: Prepare private delivery
+        if: inputs.age_recipient != ''
+        env:
+          RECIPIENT: ${{ inputs.age_recipient }}
+        run: |
+          [[ "$RECIPIENT" =~ ^age1[a-z0-9]+$ ]]
+          GOBIN="$RUNNER_TEMP/bin" go install filippo.io/age/cmd/age@v1.4.0
+          "$RUNNER_TEMP/bin/age" -r "$RECIPIENT" < /dev/null > /dev/null
+      - name: Compile 31 on-device movie providers and Gfriends for iPhoneOS
+        run: python3 OptionalProviders/prepare.py --device-only
       - name: Build and validate unsigned iPhone and iPad app
-        run: bash Scripts/build-ipa.sh
+        run: |
+          bash Scripts/build-ipa.sh
+          python3 Scripts/verify-ipa.py --catalog build/Unsigned/PikPak-unsigned.ipa
+      - name: Package TMDB and encrypt the private IPA
+        if: inputs.age_recipient != ''
+        env:
+          RECIPIENT: ${{ inputs.age_recipient }}
+          TMDB_API_READ_TOKEN: ${{ secrets.TMDB_API_READ_TOKEN }}
+        run: |
+          set -eu
+          umask 077
+          ipa=build/Unsigned/PikPak-unsigned.ipa
+          trap 'rm -f "$ipa"' EXIT
+          python3 -I Scripts/package-tmdb.py "$ipa"
+          unset TMDB_API_READ_TOKEN
+          python3 Scripts/verify-ipa.py --catalog --tmdb "$ipa"
+          (cd build/Unsigned && shasum -a 256 PikPak-unsigned.ipa > PikPak-unsigned.ipa.sha256)
+          "$RUNNER_TEMP/bin/age" -r "$RECIPIENT" -o "$ipa.age" "$ipa"
       - name: Save unsigned IPA and SHA-256
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PikPak-unsigned
           path: |
-            build/Unsigned/PikPak-unsigned.ipa
+            build/Unsigned/${{ inputs.age_recipient != '' && 'PikPak-unsigned.ipa.age' || 'PikPak-unsigned.ipa' }}
             build/Unsigned/PikPak-unsigned.ipa.sha256
           if-no-files-found: error
           compression-level: 0

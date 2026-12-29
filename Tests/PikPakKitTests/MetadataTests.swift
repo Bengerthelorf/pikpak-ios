@@ -106,3 +106,43 @@ struct MetadataTests {
         #expect(requests.last?.url?.path == "/v1/movies/Studio/T1")
     }
 }
+
+extension MetadataTests {
+    @Test func packagedTMDBIsFallbackOnlyAndNeverSynced() async throws {
+        let key = String(repeating: "a", count: 32)
+        let server = Fixture(replies: [HTTPReply([:]), HTTPReply([:]), HTTPReply([:])])
+        var credentials = ServiceKeys()
+        func configured(_ keys: ServiceKeys) -> MetadataServices {
+            MetadataServices(keys: keys, language: "zh-CN", http: server, appTMDB: "build-test-token")
+        }
+        var api = configured(credentials)
+        #expect(api.available(.tmdb))
+        #expect(!api.allows(.tmdb, for: .restricted))
+        #expect(try SyncContent(state: AccountState(), keys: api.keys).export(.services).empty)
+        _ = try await api.tmdb("configuration")
+        credentials.tmdb = key
+        api = configured(credentials)
+        _ = try await api.tmdb("configuration")
+        let backup = try SyncContent(state: AccountState(), keys: api.keys).export(.services)
+        #expect(backup.records["connections"]?["tmdb"].text == key)
+        #expect(backup.records["connections"]?["tmdbEnabled"] == .null)
+        credentials.tmdb = "  "
+        api = configured(credentials)
+        _ = try await api.tmdb("configuration")
+        credentials.tmdbEnabled = false
+        api = configured(credentials)
+        #expect(!api.available(.tmdb))
+        await #expect(throws: PikError.unavailable) { try await api.tmdb("configuration") }
+        let requests = await server.requests
+        #expect(requests.count == 3)
+        #expect(requests.allSatisfy { $0.url?.host == "api.themoviedb.org" })
+        #expect(requests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer build-test-token")
+        #expect(requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer build-test-token")
+        #expect(requests[1].value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(requests[1].param("api_key") == key)
+        let saved = try JSON.wrap(api.keys)
+        let restored = try JSON.object(saved.members.filter { $0.key != "tmdbEnabled" }).unpack(ServiceKeys.self)
+        #expect(restored.tmdbEnabled == nil)
+        #expect(!MetadataServices(keys: restored, language: "en", appTMDB: "").available(.tmdb))
+    }
+}

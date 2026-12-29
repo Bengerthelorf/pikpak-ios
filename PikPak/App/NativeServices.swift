@@ -128,7 +128,8 @@ final class NativeServices {
         Task { await images.configure(value) }
         matches.cancel()
         model?.providerRevision += 1
-        if previous.adultEnabled != value.adultEnabled || previous.enabledRules != value.enabledRules ||
+        if previous.tmdbEnabled != value.tmdbEnabled || previous.tmdb != value.tmdb ||
+           previous.adultEnabled != value.adultEnabled || previous.enabledRules != value.enabledRules ||
            previous.metaTube != value.metaTube { rebuildCatalog() }
         publishWidget()
         backup.scheduleIfNeeded()

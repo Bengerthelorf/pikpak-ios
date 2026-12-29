@@ -272,6 +272,8 @@ struct AccountState: Equatable, Sendable {
 /// services or automatic queries is a per-device decision.
 struct ServiceKeys: Equatable, Sendable {
     var tmdb = ""
+    // Per-device preference. Existing keychain entries have no such field.
+    var tmdbEnabled: Bool?
     var metaTube = ""
     var metaTubeToken = ""
     var pornDBToken = ""

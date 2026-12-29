@@ -25,7 +25,9 @@ ROOT = SRC.parent
 LIB = "PikPakCatalog"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--offline", action="store_true", help="Use only the existing Go module cache")
-parser.add_argument("--host-test", action="store_true", help="Build a host archive without enabling the Xcode option")
+target = parser.add_mutually_exclusive_group()
+target.add_argument("--host-test", action="store_true", help="Build a host archive without enabling the Xcode option")
+target.add_argument("--device-only", action="store_true", help="Build only the arm64 iPhoneOS archive for packaging")
 args = parser.parse_args()
 if not args.host_test and platform.system() != "Darwin":
     parser.error("The iOS archive requires macOS and Xcode. Use --host-test for a local smoke test.")
@@ -107,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix="catalog-") as scratch:
         archive(output)
         licenses(output / "notices.txt")
     else:
-        for sdk in ("iphoneos", "iphonesimulator"):
+        for sdk in (["iphoneos"] if args.device_only else ["iphoneos", "iphonesimulator"]):
             minimum = "18.0" + ("-simulator" if sdk == "iphonesimulator" else "")
             root = invoke("xcrun", "--sdk", sdk, "--show-sdk-path")
             os.environ.update(GOOS="ios", CC=invoke("xcrun", "--sdk", sdk, "--find", "clang"))
@@ -130,8 +132,9 @@ with tempfile.TemporaryDirectory(prefix="catalog-") as scratch:
     shutil.copyfile(SRC / "CMetaTube.h", headers / "CMetaTube.h")
     shutil.copyfile(SRC / "module.modulemap", headers / "module.modulemap")
     if not args.host_test:
+        condition = "[sdk=iphoneos*]" if args.device_only else ""
         (ROOT / "Config/Providers.xcconfig").write_text(
-            'CATALOG_HEADERS = $(SRCROOT)/build/iOSCatalog/include\n'
-            'CATALOG_LIBRARY = $(SRCROOT)/build/iOSCatalog/$(PLATFORM_NAME)\n'
+            f'CATALOG_HEADERS{condition} = $(SRCROOT)/build/iOSCatalog/include\n'
+            f'CATALOG_LIBRARY{condition} = $(SRCROOT)/build/iOSCatalog/$(PLATFORM_NAME)\n'
         )
 print("Created", output)

@@ -2,6 +2,7 @@
 """Inspect a PikPak unsigned device build without extracting or running it."""
 import argparse
 import plistlib
+import re
 import stat
 import struct
 import sys
@@ -44,7 +45,26 @@ def device_executable(archive, name):
     require(offset == size and platform == 2, f"{name} was not built for iOS devices")
 
 
-def verify(path):
+def verify_catalog(archive):
+    source = Path(__file__).resolve().parents[1] / "OptionalProviders/providers.go"
+    providers = set(re.findall(rb'"(github.com/metatube-community/metatube-sdk-go/provider/[a-z0-9-]+)"',
+                               source.read_bytes()))
+    require(len(providers) == 32 and any(p.endswith(b"/gfriends") for p in providers),
+            "unexpected provider registry")
+    binary = archive.read(f"{APP}/PikPak")
+    # Go's PC table retains package-qualified functions even in a stripped
+    # archive. Merely shipping the source names or the license is insufficient.
+    missing = [p.rsplit(b"/", 1)[1].decode() for p in providers if p + b".init" not in binary]
+    require(not missing, "missing provider initializers: " + ", ".join(sorted(missing)))
+    notices = archive.read(f"{APP}/metadata-go.txt")
+    require(b"MetaTube SDK Go" in notices and b"Go runtime" in notices, "missing Go notices")
+    for rule in ("jav321", "javbus", "missav"):
+        data = (source.parents[1] / f"PikPak/Resources/Rules/{rule}.json").read_bytes()
+        require(archive.read(f"{APP}/{rule}.json") == data, f"wrong bundled rule: {rule}")
+    print("Verified 31 embedded movie providers, Gfriends, Go notices and three JSON rules.")
+
+
+def verify(path, catalog=False, tmdb=False):
     with ZipFile(path) as archive:
         files = archive.namelist()
         require(len(files) == len(set(files)), "duplicate ZIP entry")
@@ -85,6 +105,14 @@ def verify(path):
             paths = (f"{APP}/{filename}", f"{APP}/Models/{filename}")
             require(any(name in files and archive.getinfo(name).file_size == size for name in paths),
                     f"missing or invalid {filename}")
+        if catalog:
+            verify_catalog(archive)
+        if tmdb:
+            tokens = [name for name in files if name.endswith("/TMDB.token")]
+            require(tokens == [f"{APP}/TMDB.token"] and
+                    re.fullmatch(rb"[A-Za-z0-9._~+/=-]{32,4096}", archive.read(tokens[0])),
+                    "invalid or missing application TMDB credential")
+            print("Verified the TMDB credential is packaged in the main app.")
         print(f"Verified {identifier} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']})"
               " for iOS arm64, unsigned app and three extensions.")
 
@@ -92,7 +120,10 @@ def verify(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ipa", type=Path)
+    parser.add_argument("--catalog", action="store_true")
+    parser.add_argument("--tmdb", action="store_true")
     try:
-        verify(parser.parse_args().ipa)
+        args = parser.parse_args()
+        verify(args.ipa, args.catalog, args.tmdb)
     except (OSError, ValueError, BadZipFile, KeyError, struct.error, plistlib.InvalidFileException) as error:
         sys.exit(f"Invalid unsigned IPA: {error}")

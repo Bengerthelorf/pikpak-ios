@@ -11,6 +11,24 @@ struct MetadataServices: Sendable {
     var http: any HTTPTransport = HTTPClient.shared
     var budget: MetadataBudget?
 
+    // Never copy the build credential to ServiceKeys, the editor or a backup.
+    // The application resource is supplied only at packaging time.
+    static let bundledTMDB: String = {
+        #if os(iOS)
+        guard let url = Bundle.main.url(forResource: "TMDB", withExtension: "token"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+        return text.trimmed
+        #else
+        return ""
+        #endif
+    }()
+    var appTMDB: String = MetadataServices.bundledTMDB
+
+    private var tmdbCredential: String {
+        guard keys.tmdbEnabled != false else { return "" }
+        return keys.tmdb.trimmed.nonempty ?? appTMDB
+    }
+
     func forCategory(_ category: Shelf) -> MetadataServices {
         var lookup = self
         lookup.rules = rules.filter { $0.restricted == (category == .restricted) }
@@ -41,7 +59,7 @@ struct MetadataServices: Sendable {
         switch provider {
         case .personal: return false
         case .embedded: return EmbeddedProviders(keys: keys).available
-        case .tmdb: return !keys.tmdb.trimmed.isEmpty
+        case .tmdb: return !tmdbCredential.isEmpty
         case .metaTube: return keys.adultEnabled && Self.resource(keys.metaTube) != nil
         case .rules: return !rules.isEmpty
         case .pornDB: return keys.adultEnabled && !keys.pornDBToken.trimmed.isEmpty
@@ -59,7 +77,7 @@ struct MetadataServices: Sendable {
     }
 
     func tmdb(_ path: String, extra: [(String, String)] = []) async throws -> JSON {
-        let token = keys.tmdb.trimmed
+        let token = tmdbCredential
         guard !token.isEmpty else { throw PikError.unavailable }
         var query = [("language", language)] + extra
         let apiKey = token.count == 32 && token.allSatisfy(\.isHexDigit)
