@@ -2,13 +2,19 @@ name: Unsigned iOS IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      host:
+        type: choice
+        description: Select a standard macOS host. The iOS target stays arm64.
+        default: macos-26
+        options: [macos-26, macos-26-intel]
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.host == 'macos-26-intel' && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - name: Check out the selected revision
